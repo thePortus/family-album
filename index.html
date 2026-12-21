@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Figtree:wght@400;500;600&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,100;1,9..144,400..600,100&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=ca1bb9a843">
+  <link rel="stylesheet" href="css/style.css?v=22f8847735">
 </head>
 <body>
   <div id="lock" class="lock" hidden>
@@ -41,6 +41,7 @@
       <p class="sub" id="subtitle"></p>
       <div class="hero-btns">
         <button id="btn-play" class="primary"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Play the album</button>
+        <button id="btn-help">Work on the album</button>
         <button id="btn-people">People</button>
         <button id="btn-occ">Occasions</button>
         <button id="btn-keep">Letters &amp; keepsakes</button>
@@ -48,10 +49,11 @@
       </div>
     </header>
 
+    <div id="families" class="families" role="group" aria-label="Which family to show" hidden></div>
     <nav id="decades" class="decades" aria-label="Decades"></nav>
-    <div id="filter" class="filter" hidden><span></span><button aria-label="Show everything">Show everything ✕</button></div>
+    <div id="filter" class="filter" hidden><span></span><button class="about">Edit their details</button><button class="all">Show everything ✕</button></div>
     <div id="album"></div>
-    <footer class="foot">Made with love, Christmas 2026</footer>
+    <footer class="foot">Made with love, Christmas 2026<br><button id="about" hidden>About this album</button></footer>
   </main>
 
   <div id="viewer" class="viewer" hidden role="dialog" aria-label="Photo">
@@ -61,9 +63,10 @@
       <h2 class="v-cap"></h2>
       <p class="v-event"></p>
       <p class="v-people"></p>
+      <p class="v-story"></p>
       <p class="v-writing"></p>
       <p class="v-guess"></p>
-      <div class="v-btns"><button data-a="play">▶ Play from here</button></div>
+      <div class="v-btns"><button data-a="fix">✎ Edit or add to this</button><button data-a="who" hidden>Who’s who</button><button data-a="fav">♡ Favorite</button><button data-a="play">▶ Play from here</button></div>
     </aside>
     <button class="v-nav prev" data-a="prev" aria-label="Previous">‹</button>
     <button class="v-nav next" data-a="next" aria-label="Next">›</button>
@@ -72,6 +75,6 @@
 
   <div id="sheet" class="sheet" hidden role="dialog"><div class="sheet-card"><button class="sheet-x" aria-label="Close">✕</button><div class="sheet-body"></div></div></div>
 
-  <script type="module" src="js/app.js?v=ca1bb9a843"></script>
+  <script type="module" src="js/app.js?v=22f8847735"></script>
 </body>
 </html>

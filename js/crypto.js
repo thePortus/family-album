@@ -13,12 +13,24 @@ export async function deriveRawKey(passphrase, kdf) {
   return new Uint8Array(bits);
 }
 
-export const importKey = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+export const importKey = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 
 export async function decrypt(key, buf) {
   const b = new Uint8Array(buf);
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12));
 }
 
-export const toB64 = (u8) => btoa(String.fromCharCode(...u8));
+export async function encrypt(key, data) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return out;
+}
+
+export function toB64(u8) {
+  let s = ''; // in pieces: spreading a long array overflows the call stack
+  for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192));
+  return btoa(s);
+}
 export const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
