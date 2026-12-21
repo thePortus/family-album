@@ -1,8 +1,9 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=956b84a86e';
-import { createShow } from './show.js?v=956b84a86e';
-import { createHelp, drawSpots } from './help.js?v=956b84a86e';
+import * as C from './crypto.js?v=5155083605';
+import { createShow } from './show.js?v=5155083605';
+import { createHelp, drawSpots } from './help.js?v=5155083605';
+import { createTree } from './tree.js?v=5155083605';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -115,6 +116,7 @@ async function start(data) {
   D = data;
   S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe: (im) => io.observe(im), occasions: OCC, openSheet, closeSheet, onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
   await S.help.load();
+  S.tree = createTree({ D, help: S.help, media, esc, photosOf: (n) => D.photos.filter((p) => !p.hidden && (p.people || []).includes(n)), showPerson: (n) => setFilter(personFilter(n)), openSheet, closeSheet });
   $('#loading').hidden = true;
   $('#app').hidden = false;
   document.title = D.site.title;
@@ -126,12 +128,14 @@ async function start(data) {
   S.show = createShow({ media, fileUrl, esc, whenLong, music: D.site.music || [] });
   $('#btn-play').onclick = () => S.show.open(S.filter ? S.list : highlights(), 0);
   $('#btn-people').onclick = peopleSheet;
+  $('#btn-tree').onclick = () => S.tree.open();
   $('#btn-occ').onclick = occasionSheet;
   $('#btn-keep').onclick = () => setFilter({ label: 'Letters & keepsakes', test: isKeepsake });
   $('#btn-random').onclick = () => { const i = Math.floor(Math.random() * S.list.length); openViewer(i); };
   $('#btn-help').onclick = () => S.help.review();
   helpBadge();
   $('#filter .all').onclick = () => setFilter(null);
+  $('#filter .in-tree').onclick = () => S.tree.open(S.filter.person);
   $('#filter .about').onclick = () => S.help.person(S.filter.person);
   const fams = Object.entries(D.site.families || {});
   $('#families').hidden = !fams.length;
@@ -143,6 +147,7 @@ async function start(data) {
   render();
   const h = decodeURIComponent(location.hash.slice(1));
   if (h === 'review') return S.help.review(); // a link straight to the review page
+  if (h === 'tree') return S.tree.open();
   if (h.startsWith('person=')) setFilter(personFilter(h.slice(7)));
   const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`;
   if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); }
@@ -213,7 +218,7 @@ function render() {
   if (S.filter) {
     const x = S.filter.person && D.people.find((y) => y.name === S.filter.person);
     $('span', f).textContent = [S.filter.label, x?.about, x?.born && `born ${x.born}`, plural(list.length, 'photograph')].filter(Boolean).join(' · ');
-    $('.about', f).hidden = !S.filter.person;
+    $('.about', f).hidden = $('.in-tree', f).hidden = !S.filter.person;
   }
 }
 

@@ -3,10 +3,11 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=956b84a86e';
+import * as C from './crypto.js?v=5155083605';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
+const KIN = ['parents', 'partners', 'siblings']; // family tree connections, lists of names on a person
 const NOTE = '#album'; // changes are keyed by photo id, '@Name' for a person, '~Place' for a place, or this for the note about the whole album
 const OVERLAID = ['lat', 'lon', 'spots', 'event', 'occasion', 'year', 'y0', 'y1', 'when', 'approx', 'date', 'sort', 'people', 'place', 'caption', 'story', 'fav', 'hidden'];
 const BEGIN = '-----BEGIN ALBUM CHANGES-----', END = '-----END ALBUM CHANGES-----';
@@ -25,7 +26,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const sendTo = D.site.send_to || 'the family';
   const byId = new Map(D.photos.map((p) => [p.id, p]));
   const base = new Map(D.photos.map((p) => [p.id, { ...p }]));
-  const basePeople = new Map(D.people.map((x) => [x.name, x]));
+  const basePeople = new Map([...D.people, ...(D.kin || [])].map((x) => [x.name, x])); // kin: in the tree but in no picture
   const peopleInfo = new Map(basePeople);
   const basePlaces = new Map(Object.entries(D.places || {})); // place name -> [lat, lon], for every picture taken there
   const places = new Map(basePlaces);
@@ -65,7 +66,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   // ---------------------------------------------------------------- changes
   function baseValue(id, f) {
     if (id === NOTE || f === 'note') return '';
-    if (id[0] === '@') { const x = basePeople.get(id.slice(1)) || {}; return f === 'family' ? x.family || [] : x[f] || ''; }
+    if (id[0] === '@') { const x = basePeople.get(id.slice(1)) || {}; return f === 'family' || KIN.includes(f) ? x[f] || [] : x[f] || ''; }
     if (id[0] === '~') return basePlaces.get(id.slice(1)) || [];
     const b = base.get(id);
     if (f === 'pin') return b.lat != null ? [b.lat, b.lon] : [];
@@ -98,7 +99,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const p = byId.get(id), b = base.get(id), e = E.edits[id] || {};
     if (id[0] === '@') {
       const x = { ...basePeople.get(id.slice(1)) };
-      for (const f of ['born', 'about', 'family']) if (e[f]) x[f] = e[f].v;
+      for (const f of ['born', 'about', 'family', 'photo', ...KIN]) if (e[f]) x[f] = e[f].v;
       peopleInfo.set(id.slice(1), x);
     }
     if (id[0] === '~') {
@@ -133,7 +134,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=956b84a86e').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=5155083605').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -257,7 +258,8 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const e = E.edits[id], out = [];
     if (id === NOTE) return `Note: ${e.note.v}`;
     if (id[0] === '~') return `${id.slice(1)} · ${e.pin.v.length ? 'pinned on the map' : 'pin removed'}`;
-    if (id[0] === '@') return [id.slice(1), e.about?.v, e.born?.v && `born ${e.born.v}`, e.family && 'family'].filter(Boolean).join(' · ');
+    if (id[0] === '@') return [id.slice(1), e.about?.v, e.born?.v && `born ${e.born.v}`, e.family && 'family', e.photo?.v && 'picture chosen',
+      ...[['parents', 'parents'], ['partners', 'married to or with'], ['siblings', 'brother or sister of']].map(([f, l]) => e[f] && (e[f].v.length ? `${l}: ${e[f].v.join(' and ')}` : `${l}: none`))].filter(Boolean).join(' · ');
     if (e.hide?.v) out.push('Hidden');
     if (e.when) out.push(whenLong(byId.get(id)));
     if (e.people?.v.length) out.push(e.people.v.join(', '));
@@ -575,6 +577,9 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
 
   return {
     load, review, person, unsent, where, seeMap,
+    // for the family tree
+    kin: { people: peopleInfo, get: (n, f) => peopleInfo.get(n)?.[f] || baseValue(`@${n}`, f), put: (n, f, v) => put(`@${n}`, f, v), done: () => { settle(); onChange(true); } },
+    mine: () => { view.tab = 'mine'; review(); },
     fix: (id, done) => open([id], { done }),
     favorite: (id) => { put(id, 'favorite', !byId.get(id).fav); onChange(false); },
   };
