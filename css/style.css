@@ -138,8 +138,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .help p { margin: 10px 0; }
 .help .muted { font-size: 17px; }
 .help-label { font-weight: 600; }
-.big { display: block; width: 100%; max-width: 420px; min-height: 60px; margin: 18px 0; border: 0; border-radius: 14px; background: var(--rose); color: #fff; font-size: 22px; font-weight: 600; }
-.big.quiet { background: none; border: 1px solid var(--rose); color: var(--rose); }
+.help .big { display: block; width: 100%; max-width: 420px; min-height: 60px; margin: 18px 0; border: 0; border-radius: 14px; background: var(--rose); color: #fff; font-size: 22px; font-weight: 600; }
+.help .big.quiet { background: none; border: 1px solid var(--rose); color: var(--rose); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button { min-height: 46px; padding: 6px 16px; border: 1px solid #cdb99f; border-radius: 999px; background: #fff; font-size: 19px; }
 .chips button.on { background: var(--rose); border-color: var(--rose); color: #fff; }

@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=22f8847735';
+import * as C from './crypto.js?v=4bade0ffe3';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', ...TEXT, 'note', 'favorite', 'hide'];

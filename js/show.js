@@ -7,6 +7,11 @@ const MOVES = [
   ['1.13', '-1%', '-1.5%', '1.03', '1%', '1%'],
 ];
 
+// A tenth of a second of silence. iPads only let sound start during a tap, and a song takes a moment to
+// decrypt, so the tap starts this and the song takes over the same player.
+const le = (n, bytes) => Array.from({ length: bytes }, (_, i) => String.fromCharCode((n >> (8 * i)) & 255)).join('');
+const SILENCE = `data:audio/wav;base64,${btoa(`RIFF${le(836, 4)}WAVEfmt ${le(16, 4)}${le(1, 2)}${le(1, 2)}${le(8000, 4)}${le(8000, 4)}${le(1, 2)}${le(8, 2)}data${le(800, 4)}${'\x80'.repeat(800)}`)}`;
+
 export function createShow({ media, fileUrl, esc, whenLong, music }) {
   const el = document.createElement('div');
   el.className = 'show';
@@ -89,24 +94,34 @@ export function createShow({ media, fileUrl, esc, whenLong, music }) {
     playing = v;
     $('[data-a=play]').textContent = v ? '❚❚' : '▶';
     if (v) showAt(i); else clearTimeout(timer);
-    if (audio) { if (v && !muted) audio.play().catch(() => {}); else audio.pause(); }
+    if (v) playSong(); else audio?.pause();
   }
 
   async function startMusic() {
     if (!music.length) return;
     $('[data-a=music]').hidden = false;
-    if (!audio) {
-      audio = new Audio();
-      audio.onended = () => { song = (song + 1) % music.length; loadSong(); };
-    }
+    if (audio?.song) return playSong(); // carry on where the last show stopped
+    audio = new Audio(SILENCE);
+    audio.play().catch(() => {});
     await loadSong();
   }
-  async function loadSong() {
-    const s = music[song];
-    audio.src = await fileUrl(s.file, s.type);
+  const urls = new Map();
+  const songUrl = (n) => { if (!urls.has(n)) urls.set(n, fileUrl(music[n].file, music[n].type)); return urls.get(n); };
+  function playSong() { if (audio?.song && !muted && playing && !el.hidden && !document.hidden) audio.play().catch(() => {}); }
+  async function loadSong(tries = 0) {
+    const n = song, next = () => { song = (n + 1) % music.length; loadSong(tries + 1); };
+    if (tries >= music.length) return; // none of them can be played
+    let url;
+    try { url = await songUrl(n); } catch { urls.delete(n); return next(); }
+    audio.onended = () => { song = (n + 1) % music.length; loadSong(); };
+    audio.onerror = next;
+    audio.src = url;
     audio.volume = 0.7;
-    if (!muted && playing) audio.play().catch(() => {});
+    audio.song = true;
+    playSong();
+    if (music.length > 1) songUrl((n + 1) % music.length).catch(() => {});
   }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.pause(); else playSong(); });
 
   el.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -115,7 +130,7 @@ export function createShow({ media, fileUrl, esc, whenLong, music }) {
     else if (a === 'play') setPlaying(!playing);
     else if (a === 'back') showAt(i - 1);
     else if (a === 'fwd') showAt(i + 1);
-    else if (a === 'music') { muted = !muted; $('[data-a=music]').classList.toggle('off', muted); if (audio) muted ? audio.pause() : audio.play().catch(() => {}); }
+    else if (a === 'music') { muted = !muted; $('[data-a=music]').classList.toggle('off', muted); if (muted) audio?.pause(); else playSong(); }
   });
   el.addEventListener('mousemove', poke);
   document.addEventListener('keydown', (e) => {
