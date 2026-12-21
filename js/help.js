@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=1edd0c8cc7';
+import * as C from './crypto.js?v=956b84a86e';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -20,7 +20,7 @@ export function drawSpots(box, img, spots, esc) {
   box.insertAdjacentHTML('beforeend', Object.entries(spots || {}).map(([n, [x, y]]) => `<span class="spot" style="left:${Math.round(r.left - b.left + x * r.width)}px;top:${Math.round(r.top - b.top + y * r.height)}px">${esc(n)}</span>`).join(''));
 }
 
-export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occasions, onChange, openSheet, closeSheet }) {
+export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe, occasions, onChange, openSheet, closeSheet }) {
   const store = `memories:changes:${meta.kdf?.salt || 'plain'}`;
   const sendTo = D.site.send_to || 'the family';
   const byId = new Map(D.photos.map((p) => [p.id, p]));
@@ -71,6 +71,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     if (f === 'pin') return b.lat != null ? [b.lat, b.lon] : [];
     if (f === 'spots') return { at: b.spots || {}, rot: b.rotate || 0 };
     if (f === 'when') {
+      if (b.approx && b.src?.when === 'guess') return null; // agreeing with our guess is an answer too
       if (b.date) return { date: b.date };
       if (b.year) return { year: b.year };
       return b.y0 && b.y0 % 10 === 0 && b.y1 === b.y0 + 9 ? { decade: b.y0 } : null;
@@ -132,7 +133,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=1edd0c8cc7').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=956b84a86e').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -164,64 +165,94 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     onChange(false);
   }
 
-  // ---------------------------------------------------------------- what still needs a hand
-  const needsWho = (p) => !(p.people || []).length && ['snapshot', 'portrait', 'group'].includes(p.kind);
-  const needsWhen = (p) => p.approx && p.src?.when === 'guess' && !E.edits[p.id]?.when;
-  const needs = (p) => !p.hidden && !E.edits[p.id] && (needsWho(p) || needsWhen(p));
-  function queue(decade) {
-    const all = D.photos.filter((p) => needs(p) && (decade == null ? (decadeOf(p) ?? 0) < 2000 : decadeOf(p) === decade));
-    const fresh = all.filter((p) => !E.skips[p.id]);
-    return (fresh.length ? fresh : all).map((p) => p.id);
+  // ---------------------------------------------------------------- the review page: what still needs a hand
+  const SNAPS = ['snapshot', 'portrait', 'group'];
+  const NEEDS = {
+    who: (p) => !(p.people || []).length && SNAPS.includes(p.kind),
+    when: (p) => p.approx && p.src?.when === 'guess' && !E.edits[p.id]?.when?.v,
+    where: (p) => !p.place && !where(p) && [...SNAPS, 'scenery'].includes(p.kind),
+  };
+  const KINDS = Object.keys(NEEDS);
+  const ASKS = { who: 'people', when: 'when', where: 'place' };
+  const TABS = { who: 'Who is in it?', when: 'When was it?', where: 'Where was it?', skipped: 'Skipped', mine: 'Your changes' };
+  const HINT = { who: 'Nobody is named in these pictures yet.', when: 'We guessed when these were taken. You may know better.', where: 'These don’t say where they were taken.', skipped: 'The ones you skipped, in case something comes back to you.' };
+  const skipped = (p, k) => !!E.skips[`${k}:${p.id}`];
+  const waiting = (k) => (p) => !p.hidden && (k === 'skipped' ? KINDS.some((x) => skipped(p, x) && NEEDS[x](p)) : NEEDS[k](p) && !skipped(p, k));
+  const PAGE = 60;
+  const view = { tab: 'who', decade: null, family: null, shown: PAGE };
+
+  const desk = document.createElement('div');
+  desk.className = 'desk';
+  desk.hidden = true;
+  desk.setAttribute('role', 'dialog');
+  desk.setAttribute('aria-label', 'Review the pictures');
+  document.body.append(desk);
+  function leave() {
+    desk.hidden = true;
+    document.body.classList.remove('desking');
+    history.replaceState(null, '', location.pathname);
   }
 
-  async function sheet() {
-    const body = document.querySelector('#sheet .sheet-body');
-    const decs = new Map();
-    for (const p of D.photos) if (needs(p)) decs.set(decadeOf(p), (decs.get(decadeOf(p)) || 0) + 1);
+  async function review() {
     const mine = changed().sort((a, b) => Math.max(...Object.values(E.edits[b]).map((x) => x.t)) - Math.max(...Object.values(E.edits[a]).map((x) => x.t)));
     const n = unsent();
     const b = mine.length ? await bundle() : null; // ready before the tap: the share sheet must open at once
-    body.innerHTML = `<div class="help"><h2>Work on the album</h2>
-      <p>This album is yours to look after. Go through the pictures that are missing something, and skip any you like.</p>
-      ${decs.size ? `<button class="big go">Show me a picture</button>
-      <p class="help-label">Or choose a time</p>
-      <div class="chips">${[...decs].sort((x, y) => x[0] - y[0]).map(([d]) => `<button data-d="${d}">${d}s</button>`).join('')}</div>` : ''}
-      <p class="muted">You can also open any picture in the album and tap “Edit or add to this”. To say more about someone, find them under People.</p>
-      <h3>A note about the album</h3>
-      <textarea class="album-note" rows="3" placeholder="Anything you’d like to add, change or ask. Only ${esc(sendTo)} sees this." aria-label="A note about the album"></textarea>
-      ${mine.length ? `<div class="help-mine"><h3>Your changes</h3>
-        <p>${n ? `${n} change${n > 1 ? 's' : ''} to send to ${esc(sendTo)}.` : `All sent to ${esc(sendTo)}. Thank you!`}</p>
-        <button class="big send${n ? '' : ' quiet'}">${n ? `Send to ${esc(sendTo)}` : 'Send again'}</button>
-        <p class="send-msg" role="status"></p>
-        <div class="mine">${mine.map((id) => `<button data-id="${esc(id)}">${id === NOTE ? '' : '<img alt="">'}<span>${esc(describe(id))}</span></button>`).join('')}</div></div>` : ''}</div>`;
-    const q = (s) => body.querySelector(s);
-    if (q('.go')) q('.go').onclick = () => begin(queue(null).length ? queue(null) : queue([...decs.keys()][0]));
-    body.querySelectorAll('.chips button').forEach((c) => (c.onclick = () => begin(queue(+c.dataset.d))));
+    const inFam = (p) => inFamily(p, view.family);
+    const count = (k) => (k === 'mine' ? mine.length : D.photos.filter((p) => waiting(k)(p) && inFam(p)).length);
+    const isMine = view.tab === 'mine';
+    const all = isMine ? [] : D.photos.filter((p) => waiting(view.tab)(p) && inFam(p));
+    const decs = [...new Set(all.map(decadeOf))].sort((x, y) => x - y);
+    if (!decs.includes(view.decade)) view.decade = null;
+    const list = all.filter((p) => view.decade == null || decadeOf(p) === view.decade);
+    const fams = Object.entries(D.site.families || {});
+    const chip = (on, attr, label) => `<button ${attr} class="${on ? 'on' : ''}" aria-pressed="${on}">${label}</button>`;
+    const top = desk.scrollTop;
+    desk.innerHTML = `<div class="desk-in">
+      <button class="back">‹ Back to the album</button>
+      <h2>Review the pictures</h2>
+      <p>This album is yours to look after. These are the pictures still missing something. Tap one to add what you know.</p>
+      ${n ? `<div class="to-send"><p>${n} change${n > 1 ? 's' : ''} to send to ${esc(sendTo)}.</p><button class="send">Send to ${esc(sendTo)}</button><p class="send-msg" role="status"></p></div>` : ''}
+      <div class="tabs">${Object.entries(TABS).filter(([k]) => k !== 'skipped' || view.tab === k || count(k)).map(([k, l]) => chip(view.tab === k, `data-tab="${k}"`, `${l}${count(k) ? ` <i>${count(k).toLocaleString()}</i>` : ''}`)).join('')}</div>
+      ${isMine ? `<h3>A note for ${esc(sendTo)}</h3>
+      <textarea class="album-note" rows="3" placeholder="Anything you’d like to add, change or ask. It doesn’t show in the album." aria-label="A note for ${esc(sendTo)}"></textarea>
+      ${mine.length ? `<h3>What you’ve changed</h3>${n ? '' : `<p>All sent to ${esc(sendTo)}. Thank you! <button class="send again">Send again</button></p><p class="send-msg" role="status"></p>`}
+      <div class="mine">${mine.map((id) => `<button data-id="${esc(id)}">${id === NOTE ? '' : '<img alt="">'}<span>${esc(describe(id))}</span></button>`).join('')}</div>` : '<p class="muted">Nothing yet. Whatever you change will be listed here.</p>'}`
+    : `<p class="hint">${HINT[view.tab]}</p>
+      ${fams.length ? `<div class="chips fam-chips">${chip(!view.family, 'data-f=""', fams.length > 2 ? 'Everyone' : 'Both families')}${fams.map(([k, l]) => chip(view.family === k, `data-f="${esc(k)}"`, esc(l))).join('')}</div>` : ''}
+      ${decs.length > 1 ? `<div class="chips dec-chips">${chip(view.decade == null, 'data-d=""', 'Any time')}${decs.map((d) => chip(view.decade === d, `data-d="${d}"`, `${d}s`)).join('')}</div>` : ''}
+      ${list.length ? `<button class="start">Go through them one at a time</button>
+      <div class="todo">${list.slice(0, view.shown).map((p, k) => `<button data-i="${k}"><img data-id="${p.id}" alt=""><span>${esc([p.when, p.event].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>
+      ${list.length > view.shown ? '<button class="rest">Show more</button>' : ''}` : '<p class="none">Nothing is waiting here.</p>'}`}</div>`;
+    desk.hidden = false;
+    document.body.classList.add('desking');
+    if (location.hash !== '#review') history.replaceState(null, '', '#review');
+    desk.scrollTop = top;
+
+    const q = (x) => desk.querySelector(x), each = (x, f) => desk.querySelectorAll(x).forEach(f);
+    const go = (change) => { Object.assign(view, { shown: PAGE }, change); review(); };
+    const begin = (start) => open(list.map((p) => p.id), { asking: true, kind: view.tab, start, done: review });
+    q('.back').onclick = leave;
+    each('.tabs button', (c) => (c.onclick = () => { desk.scrollTop = 0; go({ tab: c.dataset.tab, decade: null }); }));
+    each('.fam-chips button', (c) => (c.onclick = () => go({ family: c.dataset.f || null })));
+    each('.dec-chips button', (c) => (c.onclick = () => go({ decade: c.dataset.d ? +c.dataset.d : null })));
+    each('.todo button', (c) => (c.onclick = () => begin(+c.dataset.i)));
+    each('.todo img', observe);
+    if (q('.start')) q('.start').onclick = () => begin(0);
+    if (q('.rest')) q('.rest').onclick = () => { view.shown += PAGE; review(); };
+    if (q('.send') && b) q('.send').onclick = () => send(b, q('.send-msg'));
+    if (!isMine) return;
     const note = q('.album-note');
     note.value = E.edits[NOTE]?.note?.v || '';
-    note.onchange = () => { put(NOTE, 'note', note.value.trim()); onChange(false); sheet(); };
-    body.querySelectorAll('.mine button').forEach((c) => {
-      const { id } = c.dataset;
-      if (id === NOTE) { c.onclick = () => { note.scrollIntoView({ block: 'center' }); note.focus(); }; return; }
-      if (id[0] === '@') {
-        const p = D.photos.find((x) => (x.people || []).includes(id.slice(1)));
-        if (p) media(p.id, 't').then((u) => (c.querySelector('img').src = u));
-        c.onclick = () => person(id.slice(1), () => sheet());
-        return;
-      }
-      if (id[0] === '~') {
-        const p = D.photos.find((x) => x.place === id.slice(1));
-        if (p) media(p.id, 't').then((u) => (c.querySelector('img').src = u));
-        c.onclick = () => pinPlace(id.slice(1), () => { onChange(false); sheet(); });
-        return;
-      }
-      media(c.dataset.id, 't').then((u) => (c.querySelector('img').src = u));
-      c.onclick = () => { closeSheet(); open([c.dataset.id], { done: () => sheet() }); };
+    note.onchange = () => { put(NOTE, 'note', note.value.trim()); onChange(false); review(); };
+    each('.mine button', (c) => {
+      const { id } = c.dataset, name = id.slice(1);
+      const pic = (x) => { if (x) media(x.id, 't').then((u) => (c.querySelector('img').src = u)); };
+      if (id === NOTE) c.onclick = () => note.focus();
+      else if (id[0] === '@') { pic(D.photos.find((x) => (x.people || []).includes(name))); c.onclick = () => person(name, review); }
+      else if (id[0] === '~') { pic(D.photos.find((x) => x.place === name)); c.onclick = () => pinPlace(name, () => { onChange(false); review(); }); }
+      else { pic({ id }); c.onclick = () => open([id], { done: review }); }
     });
-    if (b) q('.send').onclick = () => send(b, q('.send-msg'));
-    openSheet();
   }
-  function begin(ids) { closeSheet(); open(ids, { asking: true, done: () => sheet() }); }
   function describe(id) {
     const e = E.edits[id], out = [];
     if (id === NOTE) return `Note: ${e.note.v}`;
@@ -241,7 +272,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
       try {
         await navigator.share({ files: [b.file] });
         markSent(b.upTo);
-        return sheet();
+        return review();
       } catch (e) {
         if (e.name === 'AbortError') return; // closed the share sheet: nothing was sent
       }
@@ -251,7 +282,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     a.download = b.file.name;
     a.click();
     msg.innerHTML = `Saved to your downloads as <b>${esc(b.file.name)}</b>. Attach it to an email or a text to ${esc(sendTo)}. <button>I’ve sent it</button>`;
-    msg.querySelector('button').onclick = () => { markSent(b.upTo); sheet(); };
+    msg.querySelector('button').onclick = () => { markSent(b.upTo); review(); };
   }
 
   // ---------------------------------------------------------------- one person
@@ -288,7 +319,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     q('.about').onchange = commit;
     q('.born').onchange = commit;
     q('.big').onclick = () => { if (!commit()) return; closeSheet(); settle(); onChange(true); done?.(); };
-    openSheet(() => { commit(); settle(); onChange(true); });
+    openSheet(() => { commit(); settle(); onChange(true); done?.(); });
   }
 
   // ---------------------------------------------------------------- the picture and its questions
@@ -311,7 +342,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
 
   function open(list, o = {}) {
     if (!list.length) return;
-    ids = list; at = 0; opt = o; dirty = false;
+    ids = list; at = o.start || 0; opt = o; dirty = false;
     el.hidden = false;
     document.body.classList.add('noscroll');
     show();
@@ -327,7 +358,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
   function step(d) {
     flush();
     const id = ids[at];
-    if (d > 0 && opt.asking && !E.edits[id]) { E.skips[id] = Date.now(); save(); }
+    if (d > 0 && NEEDS[opt.kind]?.(byId.get(id))) { E.skips[`${opt.kind}:${id}`] = Date.now(); save(); }
     if (at + d >= ids.length) return close();
     at = Math.max(0, at + d);
     show();
@@ -351,7 +382,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     media(id, 't').then((u) => { if (ids[at] === id && !img.src) img.src = u; });
     media(id, 'd').then((u) => { if (ids[at] === id) img.src = u; });
     if (ids[at + 1]) media(ids[at + 1], 'd');
-    form(p, opt.asking ? [needsWho(p) && 'people', needsWhen(p) && 'when', 'story'].filter(Boolean) : ALL);
+    form(p, opt.asking ? [...[opt.kind, ...KINDS].filter((k, i, a) => a.indexOf(k) === i && NEEDS[k]?.(p)).map((k) => ASKS[k]), 'story'] : ALL);
     $('.fix-form').scrollTop = 0;
   }
 
@@ -535,14 +566,15 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     } else if (e.target.closest('.fix-photo')) el.classList.toggle('zoom');
   });
   document.addEventListener('keydown', (e) => {
-    if (el.hidden || e.key !== 'Escape' || document.body.classList.contains('mapping')) return;
+    if (e.key !== 'Escape' || document.body.classList.contains('mapping')) return;
+    if (el.hidden) { if (!desk.hidden && document.querySelector('#sheet').hidden) leave(); return; }
     if (el.classList.contains('zoom')) el.classList.remove('zoom'); else close();
   });
   // an iPad can drop a page in the background without warning: save what is half typed
   document.addEventListener('visibilitychange', () => { if (document.hidden && !el.hidden) flush(); });
 
   return {
-    load, sheet, person, unsent, where, seeMap,
+    load, review, person, unsent, where, seeMap,
     fix: (id, done) => open([id], { done }),
     favorite: (id) => { put(id, 'favorite', !byId.get(id).fav); onChange(false); },
   };

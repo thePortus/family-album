@@ -1,8 +1,8 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=1edd0c8cc7';
-import { createShow } from './show.js?v=1edd0c8cc7';
-import { createHelp, drawSpots } from './help.js?v=1edd0c8cc7';
+import * as C from './crypto.js?v=956b84a86e';
+import { createShow } from './show.js?v=956b84a86e';
+import { createHelp, drawSpots } from './help.js?v=956b84a86e';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -113,7 +113,7 @@ const isKeepsake = (p) => p.kind === 'document' || p.kind === 'art';
 // ------------------------------------------------------------------ album
 async function start(data) {
   D = data;
-  S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occasions: OCC, openSheet, closeSheet, onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
+  S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe: (im) => io.observe(im), occasions: OCC, openSheet, closeSheet, onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
   await S.help.load();
   $('#loading').hidden = true;
   $('#app').hidden = false;
@@ -129,7 +129,7 @@ async function start(data) {
   $('#btn-occ').onclick = occasionSheet;
   $('#btn-keep').onclick = () => setFilter({ label: 'Letters & keepsakes', test: isKeepsake });
   $('#btn-random').onclick = () => { const i = Math.floor(Math.random() * S.list.length); openViewer(i); };
-  $('#btn-help').onclick = () => S.help.sheet();
+  $('#btn-help').onclick = () => S.help.review();
   helpBadge();
   $('#filter .all').onclick = () => setFilter(null);
   $('#filter .about').onclick = () => S.help.person(S.filter.person);
@@ -142,6 +142,7 @@ async function start(data) {
   setupViewer();
   render();
   const h = decodeURIComponent(location.hash.slice(1));
+  if (h === 'review') return S.help.review(); // a link straight to the review page
   if (h.startsWith('person=')) setFilter(personFilter(h.slice(7)));
   const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`;
   if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); }
@@ -149,16 +150,16 @@ async function start(data) {
 
 function welcome() {
   $('#sheet .sheet-body').innerHTML = `<div class="help welcome"><h2>${esc(D.site.title)}</h2>${D.site.welcome.map((t) => `<p>${esc(t)}</p>`).join('')}
-    <button class="big">Look through the album</button><button class="big quiet">Show me how to work on it</button></div>`;
+    <button class="big">Look through the album</button><button class="big quiet">Show me what needs reviewing</button></div>`;
   const [look, work] = $$('#sheet .big');
   look.onclick = closeSheet;
-  work.onclick = () => S.help.sheet();
+  work.onclick = () => { closeSheet(); S.help.review(); };
   openSheet();
 }
 
 function helpBadge() {
   const n = S.help.unsent();
-  $('#btn-help').textContent = n ? `Work on the album · ${n} to send` : 'Work on the album';
+  $('#btn-help').textContent = n ? `Review the pictures · ${n} to send` : 'Review the pictures';
 }
 
 function groupsFor(list) {
