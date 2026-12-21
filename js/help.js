@@ -3,12 +3,12 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=4bade0ffe3';
+import * as C from './crypto.js?v=1edd0c8cc7';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
-const FIELDS = ['when', 'people', 'spots', ...TEXT, 'note', 'favorite', 'hide'];
-const NOTE = '#album'; // changes are keyed by photo id, '@Name' for a person, or this for the note about the whole album
-const OVERLAID = ['spots', 'event', 'occasion', 'year', 'y0', 'y1', 'when', 'approx', 'date', 'sort', 'people', 'place', 'caption', 'story', 'fav', 'hidden'];
+const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
+const NOTE = '#album'; // changes are keyed by photo id, '@Name' for a person, '~Place' for a place, or this for the note about the whole album
+const OVERLAID = ['lat', 'lon', 'spots', 'event', 'occasion', 'year', 'y0', 'y1', 'when', 'approx', 'date', 'sort', 'people', 'place', 'caption', 'story', 'fav', 'hidden'];
 const BEGIN = '-----BEGIN ALBUM CHANGES-----', END = '-----END ALBUM CHANGES-----';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -27,6 +27,8 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
   const base = new Map(D.photos.map((p) => [p.id, { ...p }]));
   const basePeople = new Map(D.people.map((x) => [x.name, x]));
   const peopleInfo = new Map(basePeople);
+  const basePlaces = new Map(Object.entries(D.places || {})); // place name -> [lat, lon], for every picture taken there
+  const places = new Map(basePlaces);
   let E = { v: 1, dev: '', last: 0, sent: 0, edits: {}, skips: {} };
 
   // ---------------------------------------------------------------- saving
@@ -64,7 +66,9 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
   function baseValue(id, f) {
     if (id === NOTE || f === 'note') return '';
     if (id[0] === '@') { const x = basePeople.get(id.slice(1)) || {}; return f === 'family' ? x.family || [] : x[f] || ''; }
+    if (id[0] === '~') return basePlaces.get(id.slice(1)) || [];
     const b = base.get(id);
+    if (f === 'pin') return b.lat != null ? [b.lat, b.lon] : [];
     if (f === 'spots') return { at: b.spots || {}, rot: b.rotate || 0 };
     if (f === 'when') {
       if (b.date) return { date: b.date };
@@ -96,6 +100,10 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
       for (const f of ['born', 'about', 'family']) if (e[f]) x[f] = e[f].v;
       peopleInfo.set(id.slice(1), x);
     }
+    if (id[0] === '~') {
+      const v = e.pin ? e.pin.v : basePlaces.get(id.slice(1)) || [];
+      if (v.length) places.set(id.slice(1), v); else places.delete(id.slice(1));
+    }
     if (!p) return;
     for (const k of OVERLAID) if (b[k] === undefined) delete p[k]; else p[k] = b[k];
     const w = e.when?.v;
@@ -105,6 +113,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     else if (w?.decade) Object.assign(p, { year: null, y0: w.decade, y1: w.decade + 9, when: `about the ${w.decade}s`, approx: true, sort: w.decade + 5 });
     if (e.people) p.people = e.people.v;
     if (e.spots) p.spots = e.spots.v.at;
+    if (e.pin) { const [lat, lon] = e.pin.v; if (lat == null) { delete p.lat; delete p.lon; } else Object.assign(p, { lat, lon }); }
     for (const f of TEXT) if (e[f]) p[f] = e[f].v;
     if (e.favorite) p.fav = e.favorite.v;
     if (e.hide) p.hidden = e.hide.v;
@@ -116,7 +125,25 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     for (const p of D.photos) if (!p.hidden) for (const x of p.people || []) n.set(x, (n.get(x) || 0) + 1);
     D.people = [...n].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ ...peopleInfo.get(name), name, count }));
   }
-  const changed = () => Object.keys(E.edits).filter((id) => byId.has(id) || id[0] === '@' || id === NOTE);
+  const changed = () => Object.keys(E.edits).filter((id) => byId.has(id) || '@~'.includes(id[0]) || id === NOTE);
+
+  // ---------------------------------------------------------------- the map
+  // A picture's own pin wins over the pin its place has.
+  const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
+  let mapper = null;
+  async function openMap(o) {
+    try { (await (mapper ||= import('./map.js?v=1edd0c8cc7').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    return true;
+  }
+  const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
+  function nearest() {
+    // where to look first: the middle of what's already on the map
+    const all = D.photos.map(where).filter(Boolean), mid = (k) => all.map((x) => x[k]).sort((a, b) => a - b)[all.length >> 1];
+    return all.length ? [mid(0), mid(1)] : null;
+  }
+  function pinPlace(name, done) {
+    openMap({ title: name, name, at: places.get(name) || null, near: nearest(), save: (v) => { put(`~${name}`, 'pin', v); done(); } });
+  }
   const unsent = () => changed().filter((id) => Object.values(E.edits[id]).some((x) => x.t > E.sent)).length;
 
   // ---------------------------------------------------------------- sending
@@ -182,6 +209,12 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
         c.onclick = () => person(id.slice(1), () => sheet());
         return;
       }
+      if (id[0] === '~') {
+        const p = D.photos.find((x) => x.place === id.slice(1));
+        if (p) media(p.id, 't').then((u) => (c.querySelector('img').src = u));
+        c.onclick = () => pinPlace(id.slice(1), () => { onChange(false); sheet(); });
+        return;
+      }
       media(c.dataset.id, 't').then((u) => (c.querySelector('img').src = u));
       c.onclick = () => { closeSheet(); open([c.dataset.id], { done: () => sheet() }); };
     });
@@ -192,11 +225,13 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
   function describe(id) {
     const e = E.edits[id], out = [];
     if (id === NOTE) return `Note: ${e.note.v}`;
+    if (id[0] === '~') return `${id.slice(1)} · ${e.pin.v.length ? 'pinned on the map' : 'pin removed'}`;
     if (id[0] === '@') return [id.slice(1), e.about?.v, e.born?.v && `born ${e.born.v}`, e.family && 'family'].filter(Boolean).join(' · ');
     if (e.hide?.v) out.push('Hidden');
     if (e.when) out.push(whenLong(byId.get(id)));
     if (e.people?.v.length) out.push(e.people.v.join(', '));
     if (e.spots) out.push('Who is where');
+    if (e.pin) out.push(e.pin.v.length ? 'Pinned on the map' : 'Pin removed');
     for (const f of [...TEXT, 'note']) if (e[f]?.v) out.push(f === 'occasion' ? occasions.find((o) => o[0] === e[f].v)?.[1] || e[f].v : e[f].v);
     if (e.favorite?.v) out.push('Favorite');
     return out.join(' · ') || 'Changed';
@@ -337,7 +372,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
         <div class="yr"><label>Year<input class="year" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label>
           <label>Month<select class="month"><option value="">Not sure</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></label>
           <label>Day<input class="day" type="text" inputmode="numeric" maxlength="2" autocomplete="off"></label></div><p class="yr-msg" role="alert"></p></section>`,
-      place: () => '<section><h3>Where was it?</h3><input class="t" data-f="place" type="text" autocapitalize="words" autocomplete="off" aria-label="Where was it?" placeholder="A town, a house, a lake…"><div class="chips sug-place"></div></section>',
+      place: () => '<section><h3>Where was it?</h3><input class="t" data-f="place" type="text" autocapitalize="words" autocomplete="off" aria-label="Where was it?" placeholder="A town, a house, a lake…"><div class="chips sug-place"></div><button class="pin"></button><p class="pin-msg" role="status"></p></section>',
       event: () => `<section><h3>What was the occasion?</h3><div class="chips occs">${occasions.map(([k, l]) => `<button data-k="${k}">${esc(l)}</button>`).join('')}</div>
         <label class="below">The heading it sits under in the album<input class="t" data-f="event" type="text" autocomplete="off"></label><div class="chips sug-event"></div></section>`,
       caption: () => '<section><h3>What does the picture show?</h3><textarea class="t" data-f="caption" rows="2" aria-label="What does the picture show?"></textarea></section>',
@@ -372,6 +407,29 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
       t.commit = go;
     }
 
+    if (fields.includes('place')) {
+      const btn = $('.pin'), msg = $('.pin-msg');
+      const draw = () => {
+        const at = where(p), shared = at && p.lat == null;
+        btn.textContent = at ? 'Move the pin on the map' : 'Pin it on a map';
+        msg.textContent = at ? (shared ? `Pinned, with every picture at ${p.place}.` : 'Pinned.') : '';
+      };
+      btn.onclick = async () => {
+        flush();
+        const at = where(p), name = p.place || '';
+        const others = name ? D.photos.filter((q) => q !== p && q.place === name && q.lat == null).length : 0;
+        const ok = await openMap({ title: 'Where was it?', name, others, at, shared: !!at && p.lat == null, near: nearest(), save: (v, all, town) => {
+          if (all) { put(`~${name}`, 'pin', v); change('pin', []); } else change('pin', v);
+          const t = $('.t[data-f=place]');
+          if (town && !p.place && t) { t.value = town; t.commit(); }
+          draw();
+        } });
+        if (!ok) msg.textContent = 'The map couldn’t open. Check the internet connection and try again.';
+      };
+      draw();
+      $('.t[data-f=place]').addEventListener('change', draw);
+      $('.sug-place').addEventListener('click', draw);
+    }
     if (fields.includes('event')) {
       const mark = () => el.querySelectorAll('.occs button').forEach((c) => { c.classList.toggle('on', c.dataset.k === p.occasion); c.setAttribute('aria-pressed', c.dataset.k === p.occasion); });
       el.querySelectorAll('.occs button').forEach((c) => (c.onclick = () => { change('occasion', p.occasion === c.dataset.k ? '' : c.dataset.k); mark(); }));
@@ -477,14 +535,14 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, occas
     } else if (e.target.closest('.fix-photo')) el.classList.toggle('zoom');
   });
   document.addEventListener('keydown', (e) => {
-    if (el.hidden || e.key !== 'Escape') return;
+    if (el.hidden || e.key !== 'Escape' || document.body.classList.contains('mapping')) return;
     if (el.classList.contains('zoom')) el.classList.remove('zoom'); else close();
   });
   // an iPad can drop a page in the background without warning: save what is half typed
   document.addEventListener('visibilitychange', () => { if (document.hidden && !el.hidden) flush(); });
 
   return {
-    load, sheet, person, unsent,
+    load, sheet, person, unsent, where, seeMap,
     fix: (id, done) => open([id], { done }),
     favorite: (id) => { put(id, 'favorite', !byId.get(id).fav); onChange(false); },
   };

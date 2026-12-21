@@ -226,3 +226,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 480px) {
   .families button { padding: 6px 14px; font-size: 17px; white-space: nowrap; }
 }
+
+/* the map */
+.pin { display: block; margin-top: 14px; min-height: 46px; padding: 6px 20px; border: 1px solid #cdb99f; border-radius: 999px; background: none; }
+.pin-msg { margin: 8px 0 0; color: var(--muted); font-size: 18px; }
+.mapper { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--paper); font-size: 20px; }
+.map-top { position: relative; z-index: 2; padding: max(14px, env(safe-area-inset-top)) 20px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+.map-top h2 { font: 600 26px/1.2 var(--serif); margin: 0; }
+.map-top input { font: inherit; width: 100%; margin-top: 10px; padding: 12px 14px; border: 1px solid #cdb99f; border-radius: 10px; background: #fff; color: var(--ink); }
+.map-hits { position: absolute; left: 20px; right: 20px; top: 100%; max-height: 50vh; overflow-y: auto; background: #fff; border-radius: 0 0 12px 12px; box-shadow: 0 8px 24px #4a301c33; }
+.map-hits button { display: block; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+.map-hits small { color: var(--muted); font-size: 17px; }
+.map-hits p { margin: 0; padding: 14px 16px; }
+.map-box { flex: 1; min-height: 0; }
+.map-foot { padding: 12px 20px max(14px, env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+.map-foot p { margin: 0 0 10px; }
+.map-foot p:empty { display: none; }
+.map-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.map-btns button { min-height: 54px; padding: 0 22px; border: 1px solid #cdb99f; border-radius: 14px; background: none; }
+.map-btns .primary { flex: 1; background: var(--rose); border-color: var(--rose); color: #fff; font-weight: 600; }
+.mapper .maplibregl-ctrl-group button { width: 48px; height: 48px; }
+.mapper .maplibregl-map { font: 13px var(--sans); }

@@ -1,8 +1,8 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=4bade0ffe3';
-import { createShow } from './show.js?v=4bade0ffe3';
-import { createHelp, drawSpots } from './help.js?v=4bade0ffe3';
+import * as C from './crypto.js?v=1edd0c8cc7';
+import { createShow } from './show.js?v=1edd0c8cc7';
+import { createHelp, drawSpots } from './help.js?v=1edd0c8cc7';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -290,6 +290,7 @@ function setupViewer() {
   v.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'close') closeViewer();
+    else if (a === 'map') S.help.seeMap(S.list[S.viewer]);
     else if (a === 'prev') openViewer(S.viewer - 1);
     else if (a === 'next') openViewer(S.viewer + 1);
     else if (a === 'who') { v.classList.toggle('named'); }
@@ -313,7 +314,7 @@ function setupViewer() {
     x0 = null;
   });
   document.addEventListener('keydown', (e) => {
-    if (S.show.isOpen()) return;
+    if (S.show.isOpen() || document.body.classList.contains('mapping')) return;
     if (!$('#sheet').hidden && e.key === 'Escape') return dismissSheet();
     if (v.hidden) return;
     if (e.key === 'Escape') closeViewer();
@@ -336,6 +337,7 @@ async function openViewer(i) {
   const img = $('.v-stage img', v);
   img.classList.remove('in');
   $$('.spot', v).forEach((x) => x.remove());
+  $('[data-a=map]', v).hidden = !S.help.where(p);
   $('[data-a=who]', v).hidden = !Object.keys(p.spots || {}).length;
   img.src = await media(p.id, 't');
   media(p.id, 'd').then((u) => { if (S.list[S.viewer] === p) img.src = u; });
