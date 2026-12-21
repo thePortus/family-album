@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "encrypted": true,
+ "lock_title": "A little album",
+ "lock_hint": "",
+ "kdf": {
+  "name": "PBKDF2",
+  "hash": "SHA-256",
+  "iterations": 600000,
+  "salt": "SUqTOMkS7kFW801wbTRhGvMc"
+ },
+ "check": "V9X358hCwaPMtI10ImDDoKUTogoyGYsrCLkODuPeUxhBEFHI",
+ "data": "data.bin"
+}
