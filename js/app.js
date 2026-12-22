@@ -1,12 +1,12 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=f165c00737';
-import { createShow } from './show.js?v=f165c00737';
-import { createHelp, drawSpots } from './help.js?v=f165c00737';
-import { createTree } from './tree.js?v=f165c00737';
-import { createPlayer, prime } from './player.js?v=f165c00737';
-import { createIntro } from './intro.js?v=f165c00737';
-import { createFaces } from './faces.js?v=f165c00737';
+import * as C from './crypto.js?v=26674fe998';
+import { createShow } from './show.js?v=26674fe998';
+import { createHelp, drawSpots } from './help.js?v=26674fe998';
+import { createTree } from './tree.js?v=26674fe998';
+import { createPlayer, prime } from './player.js?v=26674fe998';
+import { createIntro } from './intro.js?v=26674fe998';
+import { createFaces } from './faces.js?v=26674fe998';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

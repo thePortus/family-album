@@ -220,6 +220,17 @@ body.noscroll .player { display: none; }
 .fix .names:not(:empty) { margin-bottom: 10px; }
 .fix .names button { min-height: 46px; border: 0; border-radius: 999px; background: #ead8c0; padding: 6px 16px; }
 .fix .names i { font-style: normal; color: var(--muted); margin-left: 4px; }
+.fix .names .nm { display: inline-flex; align-items: stretch; border-radius: 999px; background: #ead8c0; }
+.fix .names button.nm { border: 0; padding: 6px 16px; min-height: 46px; }
+.fix .names .nm button { min-height: 46px; border: 0; background: none; border-radius: 999px; padding: 6px 4px 6px 16px; }
+.fix .names .nm .rm { padding: 6px 14px 6px 8px; color: var(--muted); }
+.fix .names .nm.placed b { color: var(--rose); font-weight: 400; }
+.fix .names .nm.asking { background: var(--rose); color: #fff; } .fix .names .nm.asking .rm { color: #fff; }
+.fix .where { margin: 0 0 12px; font-size: 16px; color: var(--muted); }
+.fix .where .skip { border: 1px solid #cdb99f; background: none; border-radius: 999px; padding: 3px 12px; margin-left: 6px; font-size: 15px; }
+.ring { position: absolute; border: 2px dashed #ffffffcc; border-radius: 40%; pointer-events: none; box-shadow: 0 0 0 1px #0006; }
+.ring.named { border-style: solid; border-color: #ffffff55; }
+.fix.zoom .ring { display: none; }
 .fix .yr { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .fix .yr input { width: 110px; text-align: center; }
 .fix .yr-msg { color: var(--rose); margin: 6px 0 0; font-size: 18px; }

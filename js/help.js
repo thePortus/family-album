@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=f165c00737';
+import * as C from './crypto.js?v=26674fe998';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -134,7 +134,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=f165c00737').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=26674fe998').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -362,9 +362,32 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   document.body.append(el);
   const $ = (s) => el.querySelector(s);
   let ids = [], at = 0, opt = {}, dirty = false, flush = () => {};
-  let pointing = false, pending = null, redrawNames = () => {};
-  const spotsNow = () => { const p = byId.get(ids[at]); drawSpots($('.fix-photo'), $('.fix-photo img'), { ...p.spots, ...(pending ? { '?': pending } : {}) }, esc); };
-  function setPointing(on) { pointing = on; pending = null; el.classList.toggle('pointing', on); spotsNow(); redrawNames(); }
+  let pointing = false, pending = null, naming = null, placeName = () => {}, redrawNames = () => {};
+  // the faces the scan found, ringed while someone is choosing a face; a tap anywhere in a ring takes that face
+  const boxesOf = (id) => (byId.get(id)?.rot ? [] : base.get(id)?.boxes || []);
+  function ringsNow() {
+    const box = $('.fix-photo'), img = $('.fix-photo img');
+    box.querySelectorAll('.ring').forEach((x) => x.remove());
+    if (!(pointing || naming)) return;
+    const b = box.getBoundingClientRect(), r = img.getBoundingClientRect(), p = byId.get(ids[at]);
+    if (!r.width) return;
+    const taken = Object.values(p.spots || {});
+    box.insertAdjacentHTML('beforeend', boxesOf(ids[at]).map(([x, y, w, h]) => {
+      const named = taken.some(([sx, sy]) => Math.abs(sx - x) < w / 2 && Math.abs(sy - y) < h / 2);
+      return `<i class="ring${named ? ' named' : ''}" style="left:${Math.round(r.left - b.left + (x - w / 2) * r.width)}px;top:${Math.round(r.top - b.top + (y - h / 2) * r.height)}px;width:${Math.round(w * r.width)}px;height:${Math.round(h * r.height)}px"></i>`;
+    }).join(''));
+  }
+  const snap = (xy) => {
+    const hit = boxesOf(ids[at]).filter(([x, y, w, h]) => Math.abs(xy[0] - x) < w * 0.65 && Math.abs(xy[1] - y) < h * 0.65)
+      .sort((u, v) => Math.hypot(u[0] - xy[0], u[1] - xy[1]) - Math.hypot(v[0] - xy[0], v[1] - xy[1]))[0];
+    return hit ? [hit[0], hit[1]] : xy;
+  };
+  const spotsNow = () => { const p = byId.get(ids[at]); drawSpots($('.fix-photo'), $('.fix-photo img'), { ...p.spots, ...(pending ? { '?': pending } : {}) }, esc); ringsNow(); };
+  const tapText = () => { $('.fix-tap').textContent = naming ? `Tap ${naming}’s face` : 'Tap a face'; };
+  function setPointing(on) { pointing = on; pending = null; naming = null; el.classList.toggle('pointing', on); tapText(); spotsNow(); redrawNames(); }
+  // after a name is added, or its name is tapped: which face is theirs?
+  function askFace(n) { naming = n; pending = null; el.classList.add('pointing'); tapText(); spotsNow(); redrawNames(); }
+  function doneFace() { naming = null; el.classList.toggle('pointing', pointing); tapText(); spotsNow(); redrawNames(); }
   $('.fix-photo img').addEventListener('load', () => { if (!el.hidden) spotsNow(); });
   window.addEventListener('resize', () => { if (!el.hidden) spotsNow(); });
 
@@ -403,8 +426,8 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   function show() {
     const id = ids[at], p = byId.get(id);
     el.classList.remove('zoom', 'pointing');
-    pointing = false; pending = null; redrawNames = () => {};
-    el.querySelectorAll('.spot').forEach((x) => x.remove());
+    pointing = false; pending = null; naming = null; redrawNames = () => {}; placeName = () => {};
+    el.querySelectorAll('.spot, .ring').forEach((x) => x.remove());
     const img = $('.fix-photo img');
     img.removeAttribute('src');
     media(id, 't').then((u) => { if (ids[at] === id && !img.src) img.src = u; });
@@ -424,7 +447,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const decades = [];
     for (let d = minDecade; d <= thisYear; d += 10) decades.push(d);
     const block = {
-      people: () => `<section><h3>Who is in it?</h3><div class="names"></div>
+      people: () => `<section><h3>Who is in it?</h3><div class="names"></div><p class="where"></p>
         <div class="add"><input class="who" type="text" placeholder="Type a name" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Add a name"><button class="add-name">Add</button></div>
         <div class="chips suggest"></div><button class="point"></button></section>`,
       when: () => `<section><h3>When was it?</h3><p class="was">${b.approx ? `Our guess is ${esc(b.when)}.` : `The album says ${esc(whenLong(b))}.`}</p>
@@ -509,31 +532,46 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
         point.textContent = pointing ? 'Done pointing' : 'Show who is where in the picture';
         who.placeholder = pending ? 'Who is this?' : 'Type a name';
         const cur = p.people || [], typed = who.value.trim().toLowerCase();
-        $('.names').innerHTML = cur.map((n) => `<button data-n="${esc(n)}" aria-label="${pending ? 'This is' : 'Remove'} ${esc(n)}">${esc(n)}${pending ? '' : ' <i>✕</i>'}</button>`).join('');
+        const placed = (n) => !!p.spots?.[n];
+        $('.names').innerHTML = cur.map((n) => pending
+          ? `<button class="nm" data-n="${esc(n)}" aria-label="This is ${esc(n)}">${esc(n)}</button>`
+          : `<span class="nm${placed(n) ? ' placed' : ''}${naming === n ? ' asking' : ''}"><button class="pick" data-n="${esc(n)}" aria-label="${placed(n) ? 'Move' : 'Show'} ${esc(n)}’s face">${placed(n) ? '<b>◉</b> ' : ''}${esc(n)}</button><button class="rm" data-n="${esc(n)}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('');
+        const faces = boxesOf(id).length || p.faces_n, loose = cur.filter((n) => !placed(n));
+        $('.where').innerHTML = naming ? `Where is ${esc(naming)}? Tap their face in the picture. <button class="skip">Not now</button>`
+          : pending ? 'Who is this? Tap their name, or type it.'
+          : cur.length && (faces || Object.keys(p.spots || {}).length) ? (loose.length ? `Tap a name, then their face, to show who is where.` : 'Everyone is marked. Tap a name to move it.') : '';
+        $('.where').hidden = !$('.where').innerHTML;
+        el.querySelectorAll('.where .skip').forEach((s) => (s.onclick = doneFace));
         const sug = order.filter((n) => !cur.includes(n) && (!typed || n.toLowerCase().split(/\s+/).some((w) => w.startsWith(typed)) || n.toLowerCase().startsWith(typed))).slice(0, 8);
         $('.suggest').innerHTML = sug.map((n) => { const about = peopleInfo.get(n)?.about; return `<button data-n="${esc(n)}">+ ${esc(n)}${about ? ` <small>${esc(about)}</small>` : ''}</button>`; }).join('');
-        el.querySelectorAll('.names button').forEach((c) => (c.onclick = () => {
+        el.querySelectorAll('.names .nm[data-n]').forEach((c) => (c.onclick = () => { const xy = pending; pending = null; spot(c.dataset.n, xy); draw(); }));
+        el.querySelectorAll('.names .pick').forEach((c) => (c.onclick = () => (naming === c.dataset.n ? doneFace() : askFace(c.dataset.n))));
+        el.querySelectorAll('.names .rm').forEach((c) => (c.onclick = () => {
           const { n } = c.dataset;
-          if (pending) { const xy = pending; pending = null; spot(n, xy); } else { if (p.spots?.[n]) spot(n, null); change('people', cur.filter((y) => y !== n)); }
-          draw();
+          if (naming === n) naming = null;
+          if (p.spots?.[n]) spot(n, null);
+          change('people', cur.filter((y) => y !== n));
+          if (!naming) doneFace(); else draw();
         }));
         el.querySelectorAll('.suggest button').forEach((c) => (c.onclick = () => { who.value = ''; add(c.dataset.n); }));
       };
       const add = (raw) => {
         const cur = [...(p.people || [])];
+        let last = null;
         for (const x of raw.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean)) {
           const n = D.people.find((y) => y.name.toLowerCase() === x.toLowerCase())?.name || x;
           if (!cur.includes(n)) cur.push(n);
-          if (pending) { const xy = pending; pending = null; spot(n, xy); }
+          if (pending) { const xy = pending; pending = null; spot(n, xy); } else if (!p.spots?.[n]) last = n;
         }
         change('people', cur);
-        draw();
+        if (last && !pointing && (boxesOf(id).length || p.faces_n)) askFace(last); else draw();
       };
       commitName = () => { const v = who.value; if (v.trim()) { who.value = ''; add(v); } };
       who.oninput = draw;
       who.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commitName(); } };
       $('.add-name').onclick = commitName;
       redrawNames = draw;
+      placeName = (n, xy) => { spot(n, xy); naming = null; doneFace(); };
       draw();
     }
 
@@ -586,10 +624,12 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     if (a === 'next') step(1);
     else if (a === 'back') step(-1);
     else if (a === 'done') close();
-    else if (pointing && e.target.closest('.fix-photo')) {
+    else if ((pointing || naming) && e.target.closest('.fix-photo')) {
       const r = $('.fix-photo img').getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       if (x < 0 || x > 1 || y < 0 || y > 1) return;
-      pending = [+x.toFixed(3), +y.toFixed(3)];
+      const xy = snap([+x.toFixed(3), +y.toFixed(3)]);
+      if (naming) return placeName(naming, xy);
+      pending = xy;
       spotsNow(); redrawNames();
       $('.names').scrollIntoView({ block: 'nearest' });
     } else if (e.target.closest('.fix-photo')) el.classList.toggle('zoom');
