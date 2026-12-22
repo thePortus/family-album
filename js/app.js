@@ -1,11 +1,12 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=4060b388d8';
-import { createShow } from './show.js?v=4060b388d8';
-import { createHelp, drawSpots } from './help.js?v=4060b388d8';
-import { createTree } from './tree.js?v=4060b388d8';
-import { createPlayer, prime } from './player.js?v=4060b388d8';
-import { createIntro } from './intro.js?v=4060b388d8';
+import * as C from './crypto.js?v=f165c00737';
+import { createShow } from './show.js?v=f165c00737';
+import { createHelp, drawSpots } from './help.js?v=f165c00737';
+import { createTree } from './tree.js?v=f165c00737';
+import { createPlayer, prime } from './player.js?v=f165c00737';
+import { createIntro } from './intro.js?v=f165c00737';
+import { createFaces } from './faces.js?v=f165c00737';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -127,6 +128,8 @@ async function start(data) {
   shown = (n) => nick[n] || n; // the name someone goes by (Bill Mullen Jr. is just Bill Mullen in the album)
   S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe: (im) => io.observe(im), occasions: OCC, openSheet, closeSheet, openTree: (n) => S.tree.open(n), onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
   await S.help.load();
+  S.faces = createFaces({ D, media, esc, shown, pics: () => D.photos.filter((p) => !p.hidden && !p.record),
+    view: (id, n) => { if (!openPhoto(id)) { setFilter(personFilter(n)); openPhoto(id); } } });
   S.tree = createTree({ D, help: S.help, media, esc, fileUrl, photosOf: (n) => D.photos.filter((p) => !p.hidden && (p.people || []).includes(n)), showPerson: (n) => setFilter(personFilter(n)), openSheet, closeSheet });
   $('#loading').hidden = true;
   $('#app').hidden = false;
@@ -175,6 +178,7 @@ async function start(data) {
   if (h === 'tree') return S.tree.open();
   if (h.startsWith('photo=') && openPhoto(h.slice(6))) return;
   if (h.startsWith('person=')) setFilter(personFilter(h.slice(7)));
+  if (h.startsWith('together=')) { const [a, b] = h.slice(9).split('|'); if (a && b) setFilter(togetherFilter(a, b)); }
   const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`, intro = `memories:intro:${meta.kdf?.salt || 'plain'}`;
   const note = () => { if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); } };
   // the first time on a device: the opening message, then the note about looking after the album
@@ -228,7 +232,7 @@ function render() {
   S.list = dec.flatMap((d) => d.groups.flatMap((g) => g.photos));
   const idx = new Map(S.list.map((p, i) => [p.id, i]));
   $('#decades').innerHTML = dec.map((d) => `<button data-d="${d.decade}">${d.decade == null ? 'Undated' : d.decade === 'records' ? 'Our ancestors' : `${d.decade}s`}</button>`).join('');
-  $('#album').innerHTML = dec.map((d) => `
+  $('#album').innerHTML = personMore() + dec.map((d) => `
     <section class="decade era-${d.decade === 'records' ? 'old' : era(d.decade)}" id="d-${d.decade}">
       <div class="d-head"><h2>${d.decade == null ? 'Sometime' : d.decade === 'records' ? 'Our ancestors' : `The ${d.decade}s`}</h2>
         <p>${tally(d.groups.flatMap((g) => g.photos))}</p></div>
@@ -249,6 +253,7 @@ function render() {
     $$('.extra img', g).forEach((im) => io.observe(im));
     b.remove();
   }));
+  wirePersonMore();
   $$('#album .to-tree').forEach((b) => (b.onclick = () => S.tree.open(b.dataset.n)));
   $$('#album .tile').forEach((t) => (t.onclick = () => openViewer(+t.dataset.i)));
   $$('#decades button').forEach((b) => (b.onclick = () => document.getElementById(`d-${b.dataset.d}`)?.scrollIntoView({ behavior: 'smooth' })));
@@ -260,7 +265,7 @@ function render() {
     const x = S.filter.person && who(S.filter.person);
     $('span', f).textContent = [S.filter.label, x?.about, x && lived(x), tally(list)].filter(Boolean).join(' · ');
     $('.about', f).hidden = $('.in-tree', f).hidden = !S.filter.person;
-    $('.play b', f).textContent = S.filter.person ? `Play ${shown(S.filter.person)}’s photos` : 'Play these';
+    $('.play b', f).textContent = S.filter.person ? `Play ${shown(S.filter.person)}’s photos` : S.filter.pair ? 'Play them together' : 'Play these';
   }
   $('#tb-play').hidden = !!S.filter;
 }
@@ -312,7 +317,7 @@ function highlights() {
 const restAddress = () => history.replaceState(null, '', S.filter?.hash ? `#${S.filter.hash}` : location.pathname);
 function setFilter(f, top = false) {
   S.filter = f;
-  if (f?.person) S.family = null; // someone's whole life, whichever family is showing
+  if (f?.person || f?.pair) S.family = null; // someone's whole life, whichever family is showing
   render();
   restAddress();
   window.scrollTo({ top: top ? 0 : $('#top-anchor').offsetTop, behavior: 'smooth' });
@@ -320,6 +325,36 @@ function setFilter(f, top = false) {
 // back to the whole album, at the top of the page
 function goHome() { setFilter(null, true); }
 const personFilter = (n) => ({ label: shown(n), person: n, hash: `person=${encodeURIComponent(n)}`, test: (p) => (p.people || []).includes(n) });
+// two people's photos together, oldest first
+const togetherFilter = (a, b) => ({ label: `${shown(a)} and ${shown(b)}`, pair: [a, b], hash: `together=${encodeURIComponent(a)}|${encodeURIComponent(b)}`,
+  test: (p) => (p.people || []).includes(a) && (p.people || []).includes(b) });
+
+// above someone's photos: who they're most often pictured with, their face growing up, and the same age as someone else;
+// above two people's photos: back to either of them, and the two of them at the same age
+function personMore() {
+  const f = S.filter;
+  if (!f?.person && !f?.pair) return '';
+  const chip = (n, sub) => { const b = S.faces.best(n); return `<button class="with-one" data-n="${esc(n)}">${b ? S.faces.crop(b, 'chip', b.size) : '<span class="fc chip"></span>'}<b>${esc(shown(n))}</b><span>${sub}</span></button>`; };
+  if (f.pair) {
+    const [a, b] = f.pair, same = S.faces.canCompare(a) && S.faces.compareWith(a).includes(b);
+    return `<section class="person-more"><div class="pm-with">${f.pair.map((n) => chip(n, 'all their photos')).join('')}</div>
+      ${same ? `<div class="pm-btns"><button class="pm-same" data-a="${esc(a)}" data-b="${esc(b)}">${esc(shown(a))} and ${esc(shown(b))} at the same age</button></div>` : ''}</section>`;
+  }
+  const n = f.person, w = S.faces.often(n), grow = S.faces.frames(n) >= 4, same = S.faces.canCompare(n) && S.faces.compareWith(n).length;
+  if (!w.length && !grow) return '';
+  return `<section class="person-more">
+    ${w.length ? `<h3>Often pictured with</h3><div class="pm-with">${w.map((x) => chip(x.name, `${x.count} photos together`)).join('')}</div>` : ''}
+    ${grow || same ? `<div class="pm-btns">${grow ? `<button class="pm-grow" data-n="${esc(n)}">▶ ${esc(shown(n))}, growing up</button>` : ''}${same ? `<button class="pm-same" data-a="${esc(n)}">${esc(shown(n))} at the same age as…</button>` : ''}</div>` : ''}
+  </section>`;
+}
+function wirePersonMore() {
+  const box = $('#album .person-more');
+  if (!box) return;
+  S.faces.fill(box);
+  $$('.with-one', box).forEach((b) => (b.onclick = () => setFilter(S.filter.pair ? personFilter(b.dataset.n) : togetherFilter(S.filter.person, b.dataset.n))));
+  $$('.pm-grow', box).forEach((b) => (b.onclick = () => S.faces.open(b.dataset.n)));
+  $$('.pm-same', box).forEach((b) => (b.onclick = () => S.faces.open(b.dataset.a, b.dataset.b || S.faces.compareWith(b.dataset.a)[0])));
+}
 
 // ------------------------------------------------------------------ people
 function peopleSheet() {

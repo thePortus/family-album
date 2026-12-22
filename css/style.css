@@ -417,3 +417,52 @@ body.desking { overflow: hidden; }
   .t-credit { font-size: 14px; margin-top: 0; }
   .t-credit .long { display: none; } .t-credit .short { display: inline; }
 }
+
+/* above someone's photos: often pictured with, growing up, the same age */
+.person-more { padding: 30px 0 6px; }
+.person-more h3 { font: 500 21px var(--serif); margin: 0 0 12px; }
+.pm-with { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.with-one { flex: none; width: 128px; border: 0; background: none; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px; border-radius: 12px; text-align: center; }
+.with-one:hover { background: var(--card); }
+.with-one b { font: 600 17px/1.2 var(--serif); } .with-one > span:last-child { font-size: 14px; color: var(--muted); }
+.fc { position: relative; display: block; overflow: hidden; aspect-ratio: 1; background: #2a211b; }
+.fc img { position: absolute; max-width: none; max-height: none; opacity: 0; transition: opacity 0.6s; }
+.fc img.in { opacity: 1; }
+.fc.chip { width: 96px; border-radius: 50%; margin-bottom: 6px; background: var(--line); }
+.pm-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.pm-btns button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 9px 18px; font: 600 16px var(--sans); }
+.pm-btns .pm-grow { background: var(--rose); border-color: var(--rose); color: #fff; }
+
+/* growing up / the same age */
+.fx { position: fixed; inset: 0; z-index: 18; background: #17120f; color: #f3ebe0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; justify-items: center; padding: 18px 18px 14px; gap: 10px; }
+.fx header { text-align: center; padding: 0 50px; }
+.fx h2 { font: 600 clamp(24px, 3.4vw, 36px)/1.15 var(--serif); margin: 0; }
+.fx-sub { margin: 4px 0 0; color: #e0a283; font: 600 15px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; min-height: 1em; }
+.fx-x { position: absolute; top: 14px; right: 16px; border: 0; background: #ffffff18; color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 20px; }
+.fx-stage { min-height: 0; display: flex; gap: clamp(12px, 3vw, 40px); align-items: center; justify-content: center; width: 100%; }
+.fx-stage figure { margin: 0; display: grid; justify-items: center; gap: 10px; }
+.fx-pic { position: relative; width: min(52vh, 82vw); aspect-ratio: 1; }
+.fx.two .fx-pic { width: min(46vh, 42vw); }
+.fx-pic .fc { position: absolute; inset: 0; border-radius: 18px; cursor: zoom-in; opacity: 0; transition: opacity 1s ease; box-shadow: 0 10px 50px #0008; }
+.fx-pic .fc.in { opacity: 1; }
+.fx-pic .fc img { opacity: 1; transition: none; }
+.fx-stage figcaption { text-align: center; max-width: min(52vh, 82vw); min-height: 3em; }
+.fx-stage figcaption b { display: block; font: 600 22px var(--serif); }
+.fx-stage figcaption span { color: #b9a999; font-size: 15px; }
+.fx-ctl { display: flex; align-items: center; gap: 10px; width: min(640px, 100%); }
+.fx-ctl button { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #ffffff1c; color: #fff; font-size: 20px; }
+.fx-ctl input { flex: 1; accent-color: #e0a283; }
+.fx-cmp { font-size: 16px; color: #d8cbbd; }
+.fx-cmp select { font: inherit; margin-left: 6px; padding: 5px 8px; border-radius: 8px; border: 1px solid #5a4a3e; background: #2b231d; color: #f3ebe0; }
+.fx-strip { display: flex; gap: 6px; overflow-x: auto; width: 100%; padding: 4px 2px; scrollbar-width: thin; }
+.fx-strip .fc { flex: none; width: 54px; border-radius: 8px; opacity: 0.5; cursor: pointer; outline: 2px solid transparent; outline-offset: 1px; }
+.fx-strip .fc.on { opacity: 1; outline-color: #e0a283; }
+.fx .none { color: #b9a999; }
+@media (max-width: 600px) {
+  .fx { padding: 14px 12px 10px; gap: 8px; }
+  .fx h2 { font-size: 23px; }
+  .fx.two .fx-stage { flex-direction: column; gap: 6px; }
+  .fx.two .fx-pic { width: min(25vh, 72vw); }
+  .fx.two figcaption { min-height: 0; display: flex; gap: 8px; align-items: baseline; }
+  .fx.two figcaption b { display: inline; font-size: 18px; }
+}
