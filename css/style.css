@@ -284,7 +284,10 @@ body.noscroll .player { display: none; }
 
 /* the review page */
 body.desking { overflow: hidden; }
-.hero-btns #btn-help { border-color: var(--rose); color: var(--rose); font-weight: 600; }
+.corner-review { position: absolute; z-index: 4; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--rose); display: grid; place-items: center; padding: 0; box-shadow: 0 2px 10px #5a3b2414; }
+.corner-review:hover { border-color: var(--rose); }
+.corner-review svg { width: 21px; height: 21px; }
+.corner-review .badge { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--rose); color: #fff; font: 600 12px/20px var(--sans); }
 .desk { position: fixed; inset: 0; z-index: 12; overflow-y: auto; background: var(--paper); font-size: 20px; -webkit-overflow-scrolling: touch; }
 .desk-in { max-width: 1240px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 22px 80px; }
 .desk h2 { font: 600 clamp(32px, 5vw, 46px)/1.1 var(--serif); margin: 14px 0 8px; }

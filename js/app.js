@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=e21976c35d';
-import { createShow } from './show.js?v=e21976c35d';
-import { createHelp, drawSpots } from './help.js?v=e21976c35d';
-import { createTree } from './tree.js?v=e21976c35d';
-import { createPlayer, prime } from './player.js?v=e21976c35d';
-import { createIntro } from './intro.js?v=e21976c35d';
+import * as C from './crypto.js?v=5f416fd249';
+import { createShow } from './show.js?v=5f416fd249';
+import { createHelp, drawSpots } from './help.js?v=5f416fd249';
+import { createTree } from './tree.js?v=5f416fd249';
+import { createPlayer, prime } from './player.js?v=5f416fd249';
+import { createIntro } from './intro.js?v=5f416fd249';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -180,7 +180,9 @@ function welcome() {
 
 function helpBadge() {
   const n = S.help.unsent();
-  $('#btn-help').textContent = n ? `Review the pictures · ${n} to send` : 'Review the pictures';
+  const b = $('#btn-help'), label = n ? `Review the pictures · ${n} to send` : 'Review the pictures';
+  b.title = label; b.setAttribute('aria-label', label);
+  $('.badge', b).hidden = !n; $('.badge', b).textContent = n;
 }
 
 function groupsFor(list) {
