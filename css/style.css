@@ -58,6 +58,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tile img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.5s, transform 0.4s; }
 .tile img.in { opacity: 1; }
 .tile:hover img { transform: scale(1.03); }
+.tile.paper { position: relative; }
+.tile.paper img { object-position: 0 0; }
+.tile.paper b { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 10px; background: #fffaf1f2; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.25; text-align: left; }
+.to-tree { border: 0; background: none; padding: 0 0 0 14px; min-height: 40px; font: 600 17px var(--sans); color: var(--rose); }
 /* the older the decade, the more it looks like a print in an album */
 .era-old .tile, .era-mid .tile { background: #fff; padding: 6px; border-radius: 2px; box-shadow: 0 1px 4px #4a301c33; }
 .era-old .tile img { filter: sepia(0.12); }
@@ -70,6 +74,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .v-stage { display: grid; place-items: center; padding: 24px; min-height: 0; }
 .v-stage img { max-width: 100%; max-height: calc(100vh - 48px); object-fit: contain; box-shadow: 0 10px 50px #0008; opacity: 0; transition: opacity 0.3s; }
 .v-stage img.in { opacity: 1; }
+.viewer.big .v-stage { display: block; overflow: auto; -webkit-overflow-scrolling: touch; }
+.viewer.big .v-stage img { width: max(1800px, 150%); max-width: none; max-height: none; }
+.viewer.big .v-nav { display: none; }
 .v-info { padding: 70px 28px 28px; overflow-y: auto; background: #1f1915; }
 .v-when { font: 600 15px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: #e0a283; margin: 0 0 8px; }
 .v-cap { font: 500 26px/1.25 var(--serif); margin: 0 0 12px; }
@@ -209,10 +216,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .none { text-align: center; color: var(--muted); padding: 60px 0; }
 .foot button { border: 0; background: none; color: inherit; font: 17px var(--sans); text-decoration: underline; padding: 12px; }
 .help h3 { font: 600 24px var(--serif); margin: 22px 0 8px; }
-.album-note, .person input { font: inherit; font-size: 20px; width: 100%; padding: 12px 14px; border: 1px solid #cdb99f; border-radius: 10px; background: #fff; color: var(--ink); }
+.album-note, .person input, .person textarea { font: inherit; font-size: 20px; width: 100%; padding: 12px 14px; border: 1px solid #cdb99f; border-radius: 10px; background: #fff; color: var(--ink); }
 .person label { display: block; margin: 18px 0 0; }
-.person input { margin-top: 6px; }
-.person .born { width: 130px; display: block; }
+.person input, .person textarea { margin-top: 6px; }
+.person textarea { display: block; line-height: 1.45; resize: vertical; }
+.person .years { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.person .years input { width: 130px; display: block; }
 .welcome { font-size: 22px; }
 .fix .yr { align-items: flex-end; flex-wrap: wrap; }
 .fix .yr label { display: grid; gap: 4px; font-size: 18px; }
@@ -296,7 +305,11 @@ body.desking { overflow: hidden; }
 .t-map .sib { stroke-dasharray: 6 5; }
 .t-card { position: absolute; width: 136px; height: 180px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .t-card img, .t-card i, .t-who img, .t-who i, .pick .people i { width: 92px; height: 92px; flex: none; border-radius: 50%; object-fit: cover; background: #e8dccb; border: 3px solid var(--card); box-shadow: 0 0 0 2px #cdb99f; display: grid; place-items: center; font: 600 38px var(--serif); font-style: normal; color: var(--muted); }
-.t-card b { flex: none; font-size: 21px; line-height: 1.15; margin-top: 7px; padding: 0 4px; background: var(--card); border-radius: 6px; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.crop { position: relative; overflow: hidden; }
+.t-card .crop img, .t-who .crop img, .pick .people .crop img { position: absolute; max-width: none; border: 0; border-radius: 0; box-shadow: none; object-fit: fill; }
+.t-pane.up { padding-top: 66px; }
+.t-up { position: absolute; width: 136px; height: 42px; padding: 0; border: 1px solid #cdb99f; border-radius: 999px; background: #fff; color: var(--rose); font-size: 17px; font-weight: 600; white-space: nowrap; }
+.t-card b { flex: none; font-size: 21px; line-height: 1.15; margin-top: 7px; padding: 0 4px; background: var(--card); border-radius: 6px; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .t-card span { font-size: 18px; color: var(--muted); }
 .t-card.on img, .t-card.on i { box-shadow: 0 0 0 5px var(--rose); }
 .t-zoom { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 6px; }
@@ -309,6 +322,7 @@ body.desking { overflow: hidden; }
 .t-who h3 { font: 600 27px/1.1 var(--serif); margin: 0; }
 .t-who p { color: var(--muted); }
 .t-who p:empty { display: none; }
+.t-panel .t-bio { line-height: 1.5; margin: 10px 0; }
 .t-do button { border: 0; background: none; padding: 0 16px 0 0; color: var(--rose); font-weight: 600; min-height: 40px; }
 .t-row, .t-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .t-row > span:first-child, .t-add > span { color: var(--muted); }

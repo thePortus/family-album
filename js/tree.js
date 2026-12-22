@@ -29,14 +29,39 @@ export function relations(info) {
   return g;
 }
 
-// ------------------------------------------------------------------ where everyone goes
-// Rows are generations, couples stand together, and rows are reordered until the fewest lines cross.
-export function layout(start, g, born = () => null) {
+// Which row everyone connected to `start` belongs in, counted from theirs: parents one up, children one down.
+export function rowsFrom(start, g) {
   const gen = new Map([[start, 0]]), queue = [start];
   while (queue.length) {
     const n = queue.shift(), k = gen.get(n);
     for (const [list, d] of [[g.partners(n), 0], [g.parents(n), -1], [g.children(n), 1], [g.linked(n), 0]]) for (const m of list) if (!gen.has(m)) { gen.set(m, k + d); queue.push(m); }
   }
+  return gen;
+}
+// The same connections, as if only these people were known.
+const only = (g, keep) => Object.fromEntries(['parents', 'children', 'partners', 'linked'].map((k) => [k, (n) => g[k](n).filter((m) => keep.has(m))]));
+
+// Long ago, before there were cameras: who to leave out until someone asks. The tree starts at the first row where at
+// least half of the parents have a picture: older people show only if they have one too, and in that row the people with
+// neither a picture nor children further down wait as well. A few are no trouble: null.
+export function longAgo(start, g, pictured) {
+  const gen = rowsFrom(start, g), rows = new Map();
+  const parent = (n) => g.children(n).some((c) => gen.get(c) > gen.get(n));
+  for (const [n, k] of gen) { if (!rows.has(k)) rows.set(k, []); rows.get(k).push(n); }
+  const old = [...rows].sort((a, b) => a[0] - b[0]).filter(([, ns]) => ns.some(pictured));
+  if (!old.length) return null;
+  const most = ([, ns]) => { const ps = ns.filter(parent); return ps.length > 0 && ps.filter(pictured).length * 2 >= ps.length; };
+  const top = (old.find(most) || old[0])[0];
+  const near = new Set([...gen].filter(([n, k]) => k > top || pictured(n) || (k === top && parent(n))).map(([n]) => n));
+  const from = near.has(start) ? start : [...near][0];
+  const seen = new Set(rowsFrom(from, only(g, near)).keys());
+  return gen.size - seen.size < 6 ? null : { seen, more: gen.size - seen.size };
+}
+
+// ------------------------------------------------------------------ where everyone goes
+// Rows are generations, couples stand together, and rows are reordered until the fewest lines cross.
+export function layout(start, g, born = () => null) {
+  const gen = rowsFrom(start, g);
   const people = [...gen.keys()], top = Math.min(...gen.values());
   for (const n of people) gen.set(n, gen.get(n) - top);
 
@@ -175,15 +200,27 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Family tree');
   document.body.append(el);
-  let g, sel = null, root = null, zoom = 0, undo = [], said = '';
+  let g, sel = null, root = null, zoom = 0, undo = [], said = '', older = false, added = [];
   const and = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] || '');
   const score = (p) => (p.people.length - 1) * 2 + (p.kind === 'portrait' ? 0 : p.kind === 'snapshot' || p.kind === 'group' ? 1 : 9);
   const face = (n) => {
-    const id = kin.people.get(n)?.photo, ps = photosOf(n);
+    const id = kin.people.get(n)?.photo, all = pictures(n).filter((p) => p.id === id || p.people.length < 9 || p.spots?.[n]); // in a crowd, only if we know which one they are
+    const photos = all.filter((p) => p.id === id || (p.kind !== 'document' && p.kind !== 'art')), ps = photos.length ? photos : all; // not a painting they made, or a letter
     // a picture chosen for them, else the one with the fewest other people in it
     return ps.find((p) => p.id === id) || ((best) => best[best.length >> 1])(ps.filter((p) => score(p) === Math.min(...ps.map(score))));
   };
-  const circle = (n) => { const p = face(n), at = p?.spots?.[n]; return p ? `<img data-id="${p.id}" alt=""${at ? ` style="object-position:${at[0] * 100}% ${at[1] * 100}%"` : ''}>` : `<i>${esc([...n][0].toUpperCase())}</i>`; };
+  const circle = (n) => {
+    const p = face(n), at = p?.spots?.[n];
+    if (!p) return `<i>${esc([...n][0].toUpperCase())}</i>`;
+    if (!at) return `<img data-id="${p.id}" alt="">`;
+    // close in on them: the more people in the picture, the closer
+    const z = Math.min(3.6, 1 + (p.people.length - 1) * 0.4), short = Math.min(p.w, p.h);
+    const side = (len, c) => { const k = (len / short) * z; return [k * 100, Math.min(0, Math.max(1 - k, 0.5 - c * k)) * 100].map((v) => `${v.toFixed(1)}%`); };
+    const [w, x] = side(p.w, at[0]), [h, y] = side(p.h, at[1]);
+    return `<i class="crop"><img data-id="${p.id}" alt="" style="width:${w};height:${h};left:${x};top:${y}"></i>`;
+  };
+  const pictures = (n) => photosOf(n).filter((p) => !p.record); // a census page is no portrait
+  const life = (x) => (x?.born && x.died ? `${x.born}–${x.died}` : x?.born ? `born ${x.born}` : x?.died ? `died ${x.died}` : '');
   const fill = (box) => box.querySelectorAll('img[data-id]').forEach((im) => media(im.dataset.id, 't').then((u) => (im.src = u)));
 
   // ---------------------------------------------------------------- changing it
@@ -193,11 +230,12 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     return before;
   }
   function change(text, ...steps) {
-    const back = [];
+    const back = [], had = new Set(g.names);
     for (const s of steps) back.unshift(...put(s()).reverse());
     undo.push(back);
     said = text;
     kin.done();
+    added = relations(kin.people).names.filter((m) => !had.has(m));
     draw(true);
   }
   const withParent = (kid, p) => () => { const v = get(kid, 'parents'); return v.includes(p) || v.length > 1 ? [] : [[kid, 'parents', [...v, p]]]; };
@@ -267,11 +305,11 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     };
     const show = () => {
       const typed = input.value.trim().replace(/\s+/g, ' '), t = typed.toLowerCase();
-      const hits = all.filter((n) => !t || n.toLowerCase().includes(t)).map((n) => [n, no(n)]).filter(([, why]) => why !== null)
+      const hits = all.filter((n) => !t || n.toLowerCase().includes(t) || kin.people.get(n)?.full?.toLowerCase().includes(t)).map((n) => [n, no(n)]).filter(([, why]) => why !== null)
         .sort((a, b) => !!a[1] - !!b[1] || (t ? b[0].toLowerCase().startsWith(t) - a[0].toLowerCase().startsWith(t) : 0)).slice(0, 48);
       box.innerHTML = `${fresh && typed && !all.some((n) => n.toLowerCase() === t) ? `<button class="new"><i>+</i><b>Add “${esc(typed)}”</b><span>someone new</span></button>` : ''}${hits.map(([n, why]) => {
         const x = kin.people.get(n) || {};
-        return `<button data-n="${esc(n)}"${why ? ' disabled' : ''}>${circle(n)}<b>${esc(n)}</b><span>${esc(why || x.about || (x.born ? `born ${x.born}` : ''))}</span></button>`;
+        return `<button data-n="${esc(n)}"${why ? ' disabled' : ''}>${circle(n)}<b>${esc(n)}</b><span>${esc(why || x.about || life(x))}</span></button>`;
       }).join('')}`;
       fill(box);
       box.querySelectorAll('button[data-n]').forEach((b) => (b.onclick = () => go(b.dataset.n)));
@@ -290,7 +328,7 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     });
   }
   function choosePicture(n) {
-    const body = document.querySelector('#sheet .sheet-body'), ps = photosOf(n);
+    const body = document.querySelector('#sheet .sheet-body'), ps = pictures(n);
     body.innerHTML = `<div class="help"><h2>A picture for ${esc(n)}</h2><div class="faces">${ps.slice(0, 120).map((p) => `<button data-p="${p.id}" aria-label="${esc(p.caption || p.when || 'photo')}"><img data-id="${p.id}" alt=""></button>`).join('')}</div></div>`;
     fill(body);
     body.querySelectorAll('.faces button').forEach((b) => (b.onclick = () => { closeSheet(); kin.put(n, 'photo', b.dataset.p); kin.done(); draw(); }));
@@ -301,26 +339,33 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
   function select(n) { sel = n; said = ''; draw(true); }
   function draw(centre = false) {
     g = relations(kin.people);
-    const home = g.groups[0] ? [...g.groups[0]].sort((a, b) => g.near(b).length - g.near(a).length)[0] : null;
+    const hub = (names) => [...names].sort((a, b) => g.near(b).length - g.near(a).length)[0], born = (n) => kin.people.get(n)?.born;
+    const cut = (group) => longAgo(hub(group), g, (n) => !!face(n));
     if (sel) root = sel;
-    if (!root || (root !== sel && !g.names.includes(root))) root = home;
+    if (!root || (root !== sel && !g.names.includes(root))) root = g.groups[0] ? hub(cut(g.groups[0])?.seen || g.groups[0]) : null;
     const group = g.groups.find((x) => x.includes(root)) || (root ? [root] : []);
     const others = g.groups.filter((x) => x !== group);
     const old = el.querySelector('.t-pane'), was = old && { x: old.scrollLeft, y: old.scrollTop };
-    const L = root ? layout([...group].sort((a, b) => g.near(b).length - g.near(a).length)[0], g, (n) => kin.people.get(n)?.born) : null;
+    const split = root ? cut(group) : null;
+    if (split && [root, ...added].some((m) => group.includes(m) && !split.seen.has(m))) older = true; // never hide who was just picked or added
+    added = [];
+    const L = !root ? null : split && !older ? layout(hub(split.seen), only(g, split.seen), born) : layout(hub(group), g, born);
     const n = help.unsent();
-    const x = sel && (kin.people.get(sel) || {}), count = sel ? photosOf(sel).length : 0;
+    const x = sel && (kin.people.get(sel) || {}), count = sel ? pictures(sel).length : 0, papers = sel ? photosOf(sel).length - count : 0;
+    const some = (k, w) => (k === 1 ? `the ${w}` : `${k} ${w}s`);
     const row = (label, kind, names) => (names.length ? `<p class="t-row"><span>${label}</span>${names.map((m) => `<span class="t-link"><button data-go="${esc(m)}">${esc(m)}</button>${kind === 'sibling' && !g.linked(sel).includes(m) ? '' : `<button class="x" data-kind="${kind}" data-m="${esc(m)}" aria-label="Remove ${esc(m)}">✕</button>`}</span>`).join('')}</p>` : '');
     el.innerHTML = `<div class="t-head"><button class="back">‹ Back to the album</button><h2>Family tree</h2>
-        <button class="find-one">Find someone</button>${undo.length ? '<button class="undo">Undo</button>' : ''}${n ? `<button class="out">${n} to send</button>` : ''}</div>
+        <button class="find-one">Find someone</button>${split ? `<button class="older" aria-pressed="${older}">${older ? 'Hide' : 'Show'} older generations</button>` : ''}${undo.length ? '<button class="undo">Undo</button>' : ''}${n ? `<button class="out">${n} to send</button>` : ''}</div>
       ${others.length ? `<div class="t-others"><span>Not connected yet:</span>${others.map((o, i) => `<button data-o="${i}">${esc(o[0])}${o.length > 1 ? ` and ${o.length - 1} more` : ''}</button>`).join('')}</div>` : ''}
-      <div class="t-pane">${L ? `<div class="t-size"><div class="t-map" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" aria-hidden="true">${L.lines.map((l) => `<path class="${l.k}" d="${l.d}"/>`).join('')}</svg>
-        ${[...L.pos].map(([m, p]) => `<button class="t-card${m === sel ? ' on' : ''}" data-go="${esc(m)}" aria-pressed="${m === sel}" style="left:${p.x - W / 2}px;top:${p.y}px">${circle(m)}<b>${esc(m)}</b><span>${kin.people.get(m)?.born ? `born ${kin.people.get(m).born}` : ''}</span></button>`).join('')}</div></div>`
+      <div class="t-pane${split && !older ? ' up' : ''}">${L ? `<div class="t-size"><div class="t-map" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" aria-hidden="true">${L.lines.map((l) => `<path class="${l.k}" d="${l.d}"/>`).join('')}</svg>
+        ${split && !older ? [...L.pos].filter(([m]) => g.parents(m).some((q) => !split.seen.has(q))).map(([m, p]) => `<button class="t-up" data-up="${esc(m)}" aria-label="Show ${esc(m)}’s parents and earlier family" style="left:${p.x - W / 2}px;top:${p.y - 50}px">↑ Earlier family</button>`).join('') : ''}
+        ${[...L.pos].map(([m, p]) => `<button class="t-card${m === sel ? ' on' : ''}" data-go="${esc(m)}" aria-pressed="${m === sel}" style="left:${p.x - W / 2}px;top:${p.y}px">${circle(m)}<b>${esc(m.replace(/ \(.*\)$/, ''))}</b><span>${life(kin.people.get(m))}</span></button>`).join('')}</div></div>`
     : '<p class="none">Nobody is connected yet. Tap “Find someone” to start with one person, then add their family.</p>'}</div>
       ${L ? '<div class="t-zoom"><button data-z="1.25" aria-label="Bigger">+</button><button data-z="0.8" aria-label="Smaller">−</button><button data-z="0" class="fit">Fit</button></div>' : ''}
       ${sel ? `<div class="t-panel"><button class="shut" aria-label="Close">✕</button>
-        <div class="t-who">${circle(sel)}<div><h3>${esc(sel)}</h3><p>${esc([x.about, x.born && `born ${x.born}`].filter(Boolean).join(' · '))}</p>
-          <p class="t-do">${count ? `<button data-do="see">See ${count === 1 ? 'the photo' : `${count} photos`}</button>` : ''}${count > 1 ? '<button data-do="face">Change picture</button>' : ''}<button data-do="edit">Edit details</button></p></div></div>
+        <div class="t-who">${circle(sel)}<div><h3>${esc(sel)}</h3><p>${esc([x.full !== sel && x.full, x.about, life(x)].filter(Boolean).join(' · '))}</p>
+          <p class="t-do">${count || papers ? `<button data-do="see">See ${[count && some(count, 'photo'), papers && some(papers, 'record')].filter(Boolean).join(' and ')}</button>` : ''}${count > 1 ? '<button data-do="face">Change picture</button>' : ''}<button data-do="edit">Edit details</button></p></div></div>
+        ${x.bio ? x.bio.split(/\n+/).map((t) => `<p class="t-bio">${esc(t)}</p>`).join('') : ''}
         ${row('Parents', 'parent', g.parents(sel))}${row('Married to or with', 'partner', g.partners(sel))}${row('Brothers and sisters', 'sibling', g.siblings(sel))}${row('Children', 'child', g.children(sel))}
         <p class="t-add"><span>Add</span>${Object.entries(KINDS).filter(([k]) => k !== 'parent' || g.parents(sel).length < 2).map(([k, K]) => `<button data-add="${k}">${K.button}</button>`).join('')}</p></div>`
     : L ? '<p class="t-tip">Tap someone to connect more of their family.</p>' : ''}
@@ -333,10 +378,10 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     const q = (s) => el.querySelector(s), each = (s, f) => el.querySelectorAll(s).forEach(f);
     const pane = q('.t-pane');
     const aside = () => !!q('.t-panel') && matchMedia('(min-width: 1000px) and (orientation: landscape)').matches; // the panel stands beside the tree
-    const fit = () => Math.max(0.25, Math.min(1, (pane.clientWidth - 48) / L.w, (pane.clientHeight - 48) / L.h));
+    const fit = () => Math.max(0.14, Math.min(1, (pane.clientWidth - 48) / L.w, (pane.clientHeight - 40 - (parseFloat(pane.style.paddingBottom) || 0)) / L.h));
     const size = (z, hold = true) => {
       const cx = (pane.scrollLeft + pane.clientWidth / 2) / (pane.scrollWidth || 1), cy = (pane.scrollTop + pane.clientHeight / 2) / (pane.scrollHeight || 1);
-      zoom = Math.max(0.25, Math.min(1.6, z));
+      zoom = Math.max(0.14, Math.min(1.6, z));
       q('.t-map').style.transform = `scale(${zoom})`;
       Object.assign(q('.t-size').style, { width: `${L.w * zoom}px`, height: `${L.h * zoom}px` });
       if (hold) { pane.scrollLeft = cx * pane.scrollWidth - pane.clientWidth / 2; pane.scrollTop = cy * pane.scrollHeight - pane.clientHeight / 2; }
@@ -358,6 +403,8 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     }
     q('.back').onclick = leave;
     q('.find-one').onclick = () => pick({ title: 'Who are you looking for?', chosen: select });
+    if (q('.older')) q('.older').onclick = () => { older = !older; said = ''; if (!older && !split.seen.has(root)) { sel = null; root = hub(split.seen); } draw(true); };
+    each('[data-up]', (b) => (b.onclick = () => { older = true; sel = null; root = b.dataset.up; said = ''; draw(true); }));
     if (q('.undo')) q('.undo').onclick = () => { undo.pop().forEach(([m, f, v]) => kin.put(m, f, v)); said = 'Undone.'; kin.done(); draw(true); };
     if (q('.out')) q('.out').onclick = () => { hide(); help.mine(); };
     each('[data-go]', (b) => (b.onclick = () => select(b.dataset.go)));

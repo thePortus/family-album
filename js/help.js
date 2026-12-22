@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=5155083605';
+import * as C from './crypto.js?v=e3438c6242';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -99,7 +99,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const p = byId.get(id), b = base.get(id), e = E.edits[id] || {};
     if (id[0] === '@') {
       const x = { ...basePeople.get(id.slice(1)) };
-      for (const f of ['born', 'about', 'family', 'photo', ...KIN]) if (e[f]) x[f] = e[f].v;
+      for (const f of ['born', 'died', 'about', 'bio', 'family', 'photo', ...KIN]) if (e[f]) x[f] = e[f].v;
       peopleInfo.set(id.slice(1), x);
     }
     if (id[0] === '~') {
@@ -124,7 +124,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     // put the photos back in time order and count everyone again
     D.photos.sort((a, b) => a.sort - b.sort || (a.event < b.event ? -1 : a.event > b.event ? 1 : a.file < b.file ? -1 : 1));
     const n = new Map();
-    for (const p of D.photos) if (!p.hidden) for (const x of p.people || []) n.set(x, (n.get(x) || 0) + 1);
+    for (const p of D.photos) if (!p.hidden && !p.record) for (const x of p.people || []) n.set(x, (n.get(x) || 0) + 1);
     D.people = [...n].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ ...peopleInfo.get(name), name, count }));
   }
   const changed = () => Object.keys(E.edits).filter((id) => byId.has(id) || '@~'.includes(id[0]) || id === NOTE);
@@ -134,7 +134,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=5155083605').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=e3438c6242').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -258,7 +258,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const e = E.edits[id], out = [];
     if (id === NOTE) return `Note: ${e.note.v}`;
     if (id[0] === '~') return `${id.slice(1)} · ${e.pin.v.length ? 'pinned on the map' : 'pin removed'}`;
-    if (id[0] === '@') return [id.slice(1), e.about?.v, e.born?.v && `born ${e.born.v}`, e.family && 'family', e.photo?.v && 'picture chosen',
+    if (id[0] === '@') return [id.slice(1), e.about?.v, e.born?.v && `born ${e.born.v}`, e.died?.v && `died ${e.died.v}`, e.bio && (e.bio.v || 'story removed'), e.family && 'family', e.photo?.v && 'picture chosen',
       ...[['parents', 'parents'], ['partners', 'married to or with'], ['siblings', 'brother or sister of']].map(([f, l]) => e[f] && (e[f].v.length ? `${l}: ${e[f].v.join(' and ')}` : `${l}: none`))].filter(Boolean).join(' · ');
     if (e.hide?.v) out.push('Hidden');
     if (e.when) out.push(whenLong(byId.get(id)));
@@ -295,12 +295,16 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const pick = new Set(fams.map(([k]) => k).filter(has));
     body.innerHTML = `<div class="help person"><h2>${esc(name)}</h2>
       <label>Who are they?<input class="about" type="text" autocomplete="off" placeholder="For example, Grandpa’s sister"></label>
-      <label>Year they were born<input class="born" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="yr-msg" role="alert"></p>
+      <div class="years"><label>Year they were born<input class="born" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+        <label>Year they died<input class="died" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label></div><p class="yr-msg" role="alert"></p>
+      <label>Their story<textarea class="bio" rows="5" maxlength="5000" placeholder="Where they lived, what they did, what you remember"></textarea></label>
       ${fams.length ? `<p class="help-label">Which family?</p><div class="chips fams">${fams.map(([k, l]) => `<button data-k="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
       <button class="big">Done</button></div>`;
     const q = (s) => body.querySelector(s);
     q('.about').value = x.about || '';
     q('.born').value = x.born || '';
+    q('.died').value = x.died || '';
+    q('.bio').value = x.bio || '';
     const mark = () => body.querySelectorAll('.fams button').forEach((b) => { b.classList.toggle('on', pick.has(b.dataset.k)); b.setAttribute('aria-pressed', pick.has(b.dataset.k)); });
     body.querySelectorAll('.fams button').forEach((b) => (b.onclick = () => {
       const { k } = b.dataset;
@@ -312,14 +316,19 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     mark();
     const commit = () => {
       put(id, 'about', q('.about').value.trim());
-      const v = q('.born').value.trim();
-      if (v && (!/^\d{4}$/.test(v) || +v < 1750 || +v > thisYear)) { q('.yr-msg').textContent = 'That needs to be a year like 1947.'; return false; }
-      q('.yr-msg').textContent = '';
+      put(id, 'bio', q('.bio').value.trim());
+      const v = q('.born').value.trim(), d = q('.died').value.trim(), odd = (y) => y && (!/^\d{4}$/.test(y) || +y < 1500 || +y > thisYear);
+      const wrong = odd(v) || odd(d) ? 'That needs to be a year like 1947.' : v && d && +d < +v ? 'They can’t have died before they were born.' : '';
+      q('.yr-msg').textContent = wrong;
+      if (wrong) return false;
       put(id, 'born', v ? +v : '');
+      put(id, 'died', d ? +d : '');
       return true;
     };
     q('.about').onchange = commit;
     q('.born').onchange = commit;
+    q('.died').onchange = commit;
+    q('.bio').onchange = commit;
     q('.big').onclick = () => { if (!commit()) return; closeSheet(); settle(); onChange(true); done?.(); };
     openSheet(() => { commit(); settle(); onChange(true); done?.(); });
   }
@@ -390,7 +399,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
 
   const ALL = ['people', 'when', 'place', 'event', 'caption', 'story', 'note', 'keep'];
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const minDecade = Math.floor(Math.min(...D.photos.map((p) => p.y0 || 9999)) / 10) * 10;
+  const minDecade = Math.floor(Math.min(...D.photos.map((p) => (!p.record && p.y0) || 9999)) / 10) * 10;
   const thisYear = new Date().getFullYear();
   function form(p, fields) {
     const id = p.id, b = base.get(id);
@@ -527,7 +536,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
         msg.textContent = '';
         if (!v) { if (mo.value || day.value) msg.textContent = 'Please add the year too.'; else if (w?.year || w?.date) { change('when', baseValue(id, 'when')); mark(); } return; }
         const y = +v;
-        if (!/^\d{4}$/.test(v) || y < 1850 || y > thisYear) { msg.textContent = `That needs to be a year like 1962, up to ${thisYear}.`; return; }
+        if (!/^\d{4}$/.test(v) || y < 1800 || y > thisYear) { msg.textContent = `That needs to be a year like 1962, up to ${thisYear}.`; return; }
         const m = +mo.value, dd = +day.value.trim();
         if (day.value.trim() && (!m || !(dd >= 1 && dd <= new Date(y, m, 0).getDate()))) { msg.textContent = m ? `${MONTHS[m - 1]} doesn’t have that day.` : 'Please pick the month too.'; return; }
         const two = (n) => String(n).padStart(2, '0');
