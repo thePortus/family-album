@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=d5c486d58e';
+import * as C from './crypto.js?v=8a39ab757d';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -21,7 +21,7 @@ export function drawSpots(box, img, spots, esc) {
   box.insertAdjacentHTML('beforeend', Object.entries(spots || {}).map(([n, [x, y]]) => `<span class="spot" style="left:${Math.round(r.left - b.left + x * r.width)}px;top:${Math.round(r.top - b.top + y * r.height)}px">${esc(n)}</span>`).join(''));
 }
 
-export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe, occasions, onChange, openSheet, closeSheet }) {
+export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe, occasions, onChange, openSheet, closeSheet, openTree }) {
   const store = `memories:changes:${meta.kdf?.salt || 'plain'}`;
   const sendTo = D.site.send_to || 'the family';
   const byId = new Map(D.photos.map((p) => [p.id, p]));
@@ -134,7 +134,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=d5c486d58e').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=8a39ab757d').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -175,7 +175,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   };
   const KINDS = Object.keys(NEEDS);
   const ASKS = { who: 'people', when: 'when', where: 'place' };
-  const TABS = { who: 'Who is in it?', when: 'When was it?', where: 'Where was it?', skipped: 'Skipped', mine: 'Your changes' };
+  const TABS = { who: 'Who is in it?', when: 'When was it?', where: 'Where was it?', people: 'People', skipped: 'Skipped', mine: 'Your changes' };
   const HINT = { who: 'Nobody is named in these pictures yet.', when: 'We guessed when these were taken. You may know better.', where: 'These don’t say where they were taken.', skipped: 'The ones you skipped, in case something comes back to you.' };
   const skipped = (p, k) => !!E.skips[`${k}:${p.id}`];
   const waiting = (k) => (p) => !p.hidden && (k === 'skipped' ? KINDS.some((x) => skipped(p, x) && NEEDS[x](p)) : NEEDS[k](p) && !skipped(p, k));
@@ -199,9 +199,9 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const n = unsent();
     const b = mine.length ? await bundle() : null; // ready before the tap: the share sheet must open at once
     const inFam = (p) => inFamily(p, view.family);
-    const count = (k) => (k === 'mine' ? mine.length : D.photos.filter((p) => waiting(k)(p) && inFam(p)).length);
-    const isMine = view.tab === 'mine';
-    const all = isMine ? [] : D.photos.filter((p) => waiting(view.tab)(p) && inFam(p));
+    const count = (k) => (k === 'mine' ? mine.length : k === 'people' ? 0 : D.photos.filter((p) => waiting(k)(p) && inFam(p)).length);
+    const isMine = view.tab === 'mine', isPeople = view.tab === 'people';
+    const all = isMine || isPeople ? [] : D.photos.filter((p) => waiting(view.tab)(p) && inFam(p));
     const decs = [...new Set(all.map(decadeOf))].sort((x, y) => x - y);
     if (!decs.includes(view.decade)) view.decade = null;
     const list = all.filter((p) => view.decade == null || decadeOf(p) === view.decade);
@@ -214,7 +214,10 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
       <p>This album is yours to look after. These are the pictures still missing something. Tap one to add what you know.</p>
       ${n ? `<div class="to-send"><p>${n} change${n > 1 ? 's' : ''} to send to ${esc(sendTo)}.</p><button class="send">Send to ${esc(sendTo)}</button><p class="send-msg" role="status"></p></div>` : ''}
       <div class="tabs">${Object.entries(TABS).filter(([k]) => k !== 'skipped' || view.tab === k || count(k)).map(([k, l]) => chip(view.tab === k, `data-tab="${k}"`, `${l}${count(k) ? ` <i>${count(k).toLocaleString()}</i>` : ''}`)).join('')}</div>
-      ${isMine ? `<h3>A note for ${esc(sendTo)}</h3>
+      ${isPeople ? `<p class="hint">Everyone in the album and the family tree. Tap someone to say who they are, when they were born and died, and to write their story.</p>
+      <input class="who-find" type="search" placeholder="Find someone" aria-label="Find someone" autocomplete="off">
+      <div class="mine folks">${everyone().map((n) => { const x = peopleInfo.get(n) || {}, s = [x.about, life(x)].filter(Boolean).join(' · '); return `<button data-n="${esc(n)}"><img alt=""><span><b>${esc(n)}</b><br><small class="${s ? '' : 'muted'}">${esc(s || 'Nothing written about them yet')}</small></span></button>`; }).join('')}</div>`
+    : isMine ? `<h3>A note for ${esc(sendTo)}</h3>
       <textarea class="album-note" rows="3" placeholder="Anything you’d like to add, change or ask. It doesn’t show in the album." aria-label="A note for ${esc(sendTo)}"></textarea>
       ${mine.length ? `<h3>What you’ve changed</h3>${n ? '' : `<p>All sent to ${esc(sendTo)}. Thank you! <button class="send again">Send again</button></p><p class="send-msg" role="status"></p>`}
       <div class="mine">${mine.map((id) => `<button data-id="${esc(id)}">${id === NOTE ? '' : '<img alt="">'}<span>${esc(describe(id))}</span></button>`).join('')}</div>` : '<p class="muted">Nothing yet. Whatever you change will be listed here.</p>'}`
@@ -241,6 +244,13 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     if (q('.start')) q('.start').onclick = () => begin(0);
     if (q('.rest')) q('.rest').onclick = () => { view.shown += PAGE; review(); };
     if (q('.send') && b) q('.send').onclick = () => send(b, q('.send-msg'));
+    if (isPeople) {
+      const find = q('.who-find');
+      find.oninput = () => { const s = find.value.trim().toLowerCase(); each('.folks button', (c) => (c.hidden = !!s && !c.dataset.n.toLowerCase().includes(s))); };
+      const seen = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; seen.unobserve(e.target); const n = e.target.dataset.n, x = peopleInfo.get(n) || {}; const mine = D.photos.filter((y) => !y.record && y.kind !== 'document' && (y.people || []).includes(n)); const p = (x.photo && byId.get(x.photo)) || mine.find((y) => y.people.length === 1) || mine.find((y) => y.spots?.[n] && y.people.length < 5) || mine[0]; if (p) media(p.id, 't').then((u) => (e.target.querySelector('img').src = u)); }), { root: desk, rootMargin: '400px 0px' });
+      each('.folks button', (c) => { seen.observe(c); c.onclick = () => person(c.dataset.n, review); });
+      return;
+    }
     if (!isMine) return;
     const note = q('.album-note');
     note.value = E.edits[NOTE]?.note?.v || '';
@@ -254,6 +264,9 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
       else { pic({ id }); c.onclick = () => open([id], { done: review }); }
     });
   }
+  // everyone with a name: in a picture or only in the tree, A to Z
+  const everyone = () => [...peopleInfo.keys()].filter((n) => !/^\?|^Unknown/i.test(n)).sort((x, y) => x.localeCompare(y));
+  const life = (x) => (x.born && x.died ? `${x.born}–${x.died}` : x.born ? `born ${x.born}` : x.died ? `died ${x.died}` : '');
   function describe(id) {
     const e = E.edits[id], out = [];
     if (id === NOTE) return `Note: ${e.note.v}`;
@@ -299,6 +312,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
         <label>Year they died<input class="died" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label></div><p class="yr-msg" role="alert"></p>
       <label>Their story<textarea class="bio" rows="5" maxlength="5000" placeholder="Where they lived, what they did, what you remember"></textarea></label>
       ${fams.length ? `<p class="help-label">Which family?</p><div class="chips fams">${fams.map(([k, l]) => `<button data-k="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
+      ${openTree ? '<button class="big quiet to-tree">Their family and picture, in the family tree</button>' : ''}
       <button class="big">Done</button></div>`;
     const q = (s) => body.querySelector(s);
     q('.about').value = x.about || '';
@@ -329,7 +343,8 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     q('.born').onchange = commit;
     q('.died').onchange = commit;
     q('.bio').onchange = commit;
-    q('.big').onclick = () => { if (!commit()) return; closeSheet(); settle(); onChange(true); done?.(); };
+    body.querySelector('.big:not(.quiet)').onclick = () => { if (!commit()) return; closeSheet(); settle(); onChange(true); done?.(); };
+    if (q('.to-tree')) q('.to-tree').onclick = () => { if (!commit()) return; closeSheet(); settle(); onChange(true); openTree(name); };
     openSheet(() => { commit(); settle(); onChange(true); done?.(); });
   }
 

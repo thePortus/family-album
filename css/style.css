@@ -189,6 +189,10 @@ body.noscroll .player { display: none; }
 .chips small { color: var(--muted); }
 .send-msg button { display: inline-block; border: 1px solid var(--rose); border-radius: 999px; background: none; color: var(--rose); padding: 6px 16px; }
 .mine { display: grid; gap: 6px; }
+.who-find { font: inherit; font-size: 19px; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin: 4px 0 14px; }
+.mine.folks img { border-radius: 50%; width: 64px; height: 64px; }
+.folks small { font-size: 15px; color: var(--muted); }
+.folks small.muted { font-style: italic; opacity: 0.8; }
 .mine button { display: flex; align-items: center; gap: 14px; border: 0; border-radius: 10px; background: none; padding: 6px; text-align: left; font-size: 18px; }
 .mine img { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: 8px; background: var(--line); }
 .mine span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

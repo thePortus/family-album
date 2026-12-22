@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=d5c486d58e';
-import { createShow } from './show.js?v=d5c486d58e';
-import { createHelp, drawSpots } from './help.js?v=d5c486d58e';
-import { createTree } from './tree.js?v=d5c486d58e';
-import { createPlayer, prime } from './player.js?v=d5c486d58e';
-import { createIntro } from './intro.js?v=d5c486d58e';
+import * as C from './crypto.js?v=8a39ab757d';
+import { createShow } from './show.js?v=8a39ab757d';
+import { createHelp, drawSpots } from './help.js?v=8a39ab757d';
+import { createTree } from './tree.js?v=8a39ab757d';
+import { createPlayer, prime } from './player.js?v=8a39ab757d';
+import { createIntro } from './intro.js?v=8a39ab757d';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -121,7 +121,7 @@ const lived = (x) => (x.born && x.died ? `${x.born}–${x.died}` : x.born ? `bor
 // ------------------------------------------------------------------ album
 async function start(data) {
   D = data;
-  S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe: (im) => io.observe(im), occasions: OCC, openSheet, closeSheet, onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
+  S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe: (im) => io.observe(im), occasions: OCC, openSheet, closeSheet, openTree: (n) => S.tree.open(n), onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
   await S.help.load();
   S.tree = createTree({ D, help: S.help, media, esc, photosOf: (n) => D.photos.filter((p) => !p.hidden && (p.people || []).includes(n)), showPerson: (n) => setFilter(personFilter(n)), openSheet, closeSheet });
   $('#loading').hidden = true;
