@@ -75,14 +75,16 @@ export function createShow({ media, esc, whenLong, player, noLabels = [] }) {
     if (t !== tok) return;
     layer ^= 1;
     const s = slides[layer], o = slides[layer ^ 1];
-    const m = MOVES[(i * 7) % MOVES.length];
     s.style.backgroundImage = `url("${url}")`;
+    // with names showing, ease in toward the faces being named; otherwise one of the gentle drifts
+    const focus = label(s, p, im, t);
+    const m = focus ? ['1', '0%', '0%', String(focus.s1), '0%', '0%'] : MOVES[(i * 7) % MOVES.length];
+    s.style.transformOrigin = focus ? `${focus.x}px ${focus.y}px` : '';
     s.style.setProperty('--s0', m[0]); s.style.setProperty('--x0', m[1]); s.style.setProperty('--y0', m[2]);
     s.style.setProperty('--s1', m[3]); s.style.setProperty('--x1', m[4]); s.style.setProperty('--y1', m[5]);
     s.style.setProperty('--dur', `${SECS + 2}s`);
     s.classList.remove('move'); void s.offsetWidth; s.classList.add('on', 'move');
     o.classList.remove('on');
-    label(s, p, im, t);
     $('.cap .when').textContent = whenLong(p);
     $('.cap .txt').textContent = [p.caption, (p.people || []).join(', ')].filter(Boolean)[0] || p.event || '';
     $('.cap').classList.add('on');
@@ -99,12 +101,19 @@ export function createShow({ media, esc, whenLong, player, noLabels = [] }) {
     box.classList.remove('on');
     box.innerHTML = '';
     const who = Object.entries(p.spots || {}).filter(([n]) => !quiet.has(n));
-    if (!who.length || !im.naturalWidth) return;
+    if (!names || !who.length || !im.naturalWidth) return null;
     const W = s.clientWidth, H = s.clientHeight, k = Math.min(W / im.naturalWidth, H / im.naturalHeight);
     const w = im.naturalWidth * k, h = im.naturalHeight * k, x0 = (W - w) / 2, y0 = (H - h) / 2;
-    box.innerHTML = who.map(([n, [x, y]]) => `<span style="left:${Math.round(x0 + x * w)}px;top:${Math.round(y0 + y * h)}px">${esc(n)}</span>`).join('');
+    // a face's height (from the face scan) puts the name just under the chin; a guess when it's unknown
+    const hs = Object.values(p.face_h || {}).sort((a, b) => a - b), usual = hs.length ? hs[hs.length >> 1] : 0.06;
+    const at = who.map(([n, [x, y]]) => [n, x0 + x * w, y0 + y * h, (p.face_h?.[n] || usual) * h]);
+    box.innerHTML = at.map(([n, x, y, fh]) => `<span style="left:${Math.round(x)}px;top:${Math.round(y + fh * 0.62 + 4)}px">${esc(n)}</span>`).join('');
     setTimeout(() => { if (t === tok && names) box.classList.add('on'); }, 1300);
     setTimeout(() => { if (t === tok) box.classList.remove('on'); }, (SECS - 1.4) * 1000);
+    // where to zoom: the middle of the named faces, closer for one face than for a crowd
+    const xs = at.map((a) => a[1]), ys = at.map((a) => a[2] + a[3] * 0.4);
+    const bw = Math.max(...xs) - Math.min(...xs) + at[0][3] * 3, bh = Math.max(...ys) - Math.min(...ys) + at[0][3] * 3;
+    return { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2, s1: Math.max(1.08, Math.min(1.35, (W * 0.7) / bw, (H * 0.7) / bh)) };
   }
 
   function setPlaying(v) {
@@ -166,5 +175,5 @@ export function createShow({ media, esc, whenLong, player, noLabels = [] }) {
     wake?.release?.(); wake = null;
     const f = after; after = null; f?.();
   }
-  return { open, close, isOpen: () => !el.hidden };
+  return { open, close, isOpen: () => !el.hidden, current: () => items[i]?.p?.id || items[i + 1]?.p?.id || null };
 }

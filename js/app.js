@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=e01e8a5565';
-import { createShow } from './show.js?v=e01e8a5565';
-import { createHelp, drawSpots } from './help.js?v=e01e8a5565';
-import { createTree } from './tree.js?v=e01e8a5565';
-import { createPlayer, prime } from './player.js?v=e01e8a5565';
-import { createIntro } from './intro.js?v=e01e8a5565';
+import * as C from './crypto.js?v=9a43b72122';
+import { createShow } from './show.js?v=9a43b72122';
+import { createHelp, drawSpots } from './help.js?v=9a43b72122';
+import { createTree } from './tree.js?v=9a43b72122';
+import { createPlayer, prime } from './player.js?v=9a43b72122';
+import { createIntro } from './intro.js?v=9a43b72122';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -138,7 +138,7 @@ async function start(data) {
   S.intro = createIntro({ esc, player: S.player, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
   $('#btn-intro').hidden = !D.site.intro?.length;
   $('#btn-intro').onclick = () => S.intro.open();
-  $('#btn-play').onclick = () => S.show.open(S.filter ? S.list : highlights(), 0);
+  $('#btn-play').onclick = () => playAlbum();
   $('#btn-people').onclick = peopleSheet;
   $('#btn-tree').onclick = () => S.tree.open();
   $('#btn-occ').onclick = occasionSheet;
@@ -148,7 +148,7 @@ async function start(data) {
   helpBadge();
   $('#filter .home').onclick = goHome;
   $('#title').onclick = goHome;
-  const play = () => S.show.open(S.filter ? S.list : highlights(), 0);
+  const play = () => playAlbum();
   $('#tb-play').onclick = play;
   $('#filter .play').onclick = play;
   // the bar at the top stays put while scrolling; decade jumps land just below it
@@ -177,7 +177,7 @@ async function start(data) {
   if (D.site.intro?.length && !localStorage.getItem(intro)) {
     localStorage.setItem(intro, '1');
     // then the slideshow plays by itself; the note waits until it's closed
-    S.intro.open(note, { label: 'Play the album', auto: 7000, run: (then) => S.show.open(highlights(), 0, then) });
+    S.intro.open(note, { label: 'Play the album', auto: 7000, run: (then) => playFrom(highlights(), 'all', 0, then) });
   } else note();
 }
 
@@ -263,6 +263,33 @@ function render() {
 
 // The whole album as a show: every photo before 2000 (they're the treasures), then from each later
 // event its favourites and an even spread of up to 6 more, so 40 near-identical yard shots become a few.
+// The slideshow remembers, for the whole album and for each person or page, the photo it was on when
+// closed; Play then offers to carry on from there.
+const RESUME = 'memories:resume';
+const showKey = () => (S.filter ? S.filter.hash || S.filter.label : 'all');
+const resumes = () => { try { return JSON.parse(localStorage.getItem(RESUME)) || {}; } catch { return {}; } };
+function playFrom(list, key, start = 0, then = null) {
+  S.show.open(list, start, () => {
+    const id = S.show.current(), all = resumes();
+    if (id && list.findIndex((p) => p.id === id) > 0) all[key] = id; else all[key] = undefined;
+    localStorage.setItem(RESUME, JSON.stringify(all));
+    then?.();
+  });
+}
+function playAlbum() {
+  const list = S.filter ? S.list : highlights(), key = showKey(), id = resumes()[key], k = id ? list.findIndex((p) => p.id === id) : -1;
+  if (k <= 0) return playFrom(list, key, 0);
+  const p = list[k];
+  $('#sheet .sheet-body').innerHTML = `<div class="help resume"><h2>Pick up where you left off?</h2>
+    <p>You stopped at this one${p.when ? `, from ${esc(p.when)}` : ''}.</p><img alt="">
+    <button class="big">▶ Carry on from here</button><button class="big quiet">Start from the beginning</button></div>`;
+  media(p.id, 't').then((u) => { const im = $('#sheet .resume img'); if (im) im.src = u; });
+  const [on, fresh] = $$('#sheet .big');
+  on.onclick = () => { closeSheet(); playFrom(list, key, k); };
+  fresh.onclick = () => { closeSheet(); playFrom(list, key, 0); };
+  openSheet();
+}
+
 function highlights() {
   const out = [];
   for (const d of groupsFor(visible().filter((p) => !p.record))) {
@@ -349,7 +376,7 @@ function setupViewer() {
       const { id } = S.list[S.viewer];
       closeViewer();
       S.help.fix(id, () => { const i = S.list.findIndex((p) => p.id === id); if (i >= 0) openViewer(i); });
-    } else if (a === 'play') { const i = S.viewer; closeViewer(); S.show.open(S.list, i, S.filter ? S.filter.label : D.site.title); }
+    } else if (a === 'play') { const i = S.viewer; closeViewer(); playFrom(S.list, showKey(), i); }
     else if (e.target.closest('.v-people button')) { const n = e.target.closest('button').dataset.n; closeViewer(); setFilter(personFilter(n)); }
   });
   const spots = () => { if (S.viewer >= 0) drawSpots($('.v-stage', v), $('.v-stage img', v), S.list[S.viewer].spots, esc); };
