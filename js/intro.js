@@ -15,7 +15,10 @@ export function createIntro({ parts, sign, esc, player }) {
   const lines = (s) => s.split('\n').map((l) => esc(l)).join('<br>');
   function part(s, k) {
     const m = s.match(/^([\d,]+)(\s.*)$/s); // "1,309 photos": the number counts up
-    if (m) return `<p class="i-part i-num" data-k="${k}"><b data-n="${m[1].replace(/,/g, '')}">0</b>${lines(m[2])}</p>`;
+    if (m) { // a note in brackets after the label, "(so far)", stays in small lower case
+      const [, label, aside] = m[2].match(/^(.*?)(\s*\(.*\))?$/s);
+      return `<p class="i-part i-num" data-k="${k}"><b data-n="${m[1].replace(/,/g, '')}">0</b>${lines(label)}${aside ? ` <span class="i-aside">${esc(aside.trim())}</span>` : ''}</p>`;
+    }
     return `<p class="i-part${k === 0 ? ' i-first' : ''}" data-k="${k}">${lines(s)}</p>`;
   }
   function count(b) {

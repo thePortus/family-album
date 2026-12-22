@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=5f416fd249';
-import { createShow } from './show.js?v=5f416fd249';
-import { createHelp, drawSpots } from './help.js?v=5f416fd249';
-import { createTree } from './tree.js?v=5f416fd249';
-import { createPlayer, prime } from './player.js?v=5f416fd249';
-import { createIntro } from './intro.js?v=5f416fd249';
+import * as C from './crypto.js?v=d5c486d58e';
+import { createShow } from './show.js?v=d5c486d58e';
+import { createHelp, drawSpots } from './help.js?v=d5c486d58e';
+import { createTree } from './tree.js?v=d5c486d58e';
+import { createPlayer, prime } from './player.js?v=d5c486d58e';
+import { createIntro } from './intro.js?v=d5c486d58e';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -146,7 +146,15 @@ async function start(data) {
   $('#btn-random').onclick = () => { const i = Math.floor(Math.random() * S.list.length); openViewer(i); };
   $('#btn-help').onclick = () => S.help.review();
   helpBadge();
-  $('#filter .all').onclick = () => setFilter(null);
+  $('#filter .home').onclick = goHome;
+  $('#title').onclick = goHome;
+  const play = () => S.show.open(S.filter ? S.list : highlights(), 0);
+  $('#tb-play').onclick = play;
+  $('#filter .play').onclick = play;
+  // the bar at the top stays put while scrolling; decade jumps land just below it
+  // once the bar is stuck to the top, phones show it slimmer (just Whole album and Play)
+  new IntersectionObserver(([e]) => $('#topbar').classList.toggle('stuck', !e.isIntersecting && e.boundingClientRect.top < 0)).observe($('#top-anchor'));
+  new ResizeObserver(() => document.documentElement.style.setProperty('--topbar', `${$('#topbar').offsetHeight}px`)).observe($('#topbar'));
   $('#filter .in-tree').onclick = () => S.tree.open(S.filter.person);
   $('#filter .about').onclick = () => S.help.person(S.filter.person);
   const fams = Object.entries(D.site.families || {});
@@ -244,7 +252,9 @@ function render() {
     const x = S.filter.person && who(S.filter.person);
     $('span', f).textContent = [S.filter.label, x?.about, x && lived(x), tally(list)].filter(Boolean).join(' · ');
     $('.about', f).hidden = $('.in-tree', f).hidden = !S.filter.person;
+    $('.play b', f).textContent = S.filter.person ? `Play ${S.filter.person}’s photos` : 'Play these';
   }
+  $('#tb-play').hidden = !!S.filter;
 }
 
 // The whole album as a show: every photo before 2000 (they're the treasures), then from each later
@@ -265,13 +275,15 @@ function highlights() {
 }
 
 const restAddress = () => history.replaceState(null, '', S.filter?.hash ? `#${S.filter.hash}` : location.pathname);
-function setFilter(f) {
+function setFilter(f, top = false) {
   S.filter = f;
   if (f?.person) S.family = null; // someone's whole life, whichever family is showing
   render();
   restAddress();
-  window.scrollTo({ top: $('#decades').offsetTop - 4, behavior: 'smooth' });
+  window.scrollTo({ top: top ? 0 : $('#top-anchor').offsetTop, behavior: 'smooth' });
 }
+// back to the whole album, at the top of the page
+function goHome() { setFilter(null, true); }
 const personFilter = (n) => ({ label: n, person: n, hash: `person=${encodeURIComponent(n)}`, test: (p) => (p.people || []).includes(n) });
 
 // ------------------------------------------------------------------ people
