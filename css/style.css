@@ -338,12 +338,17 @@ body.desking { overflow: hidden; }
 .t-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: max(12px, env(safe-area-inset-top)) 18px 10px; }
 .t-head h2 { font: 600 30px var(--serif); margin: 0 auto 0 6px; }
 .t-head button, .t-others button { border: 1px solid #cdb99f; border-radius: 999px; background: var(--card); padding: 6px 18px; }
+.t-credit { flex-basis: 100%; margin: 2px 0 0 6px; color: var(--muted); font-size: 16px; }
+.t-credit i { color: var(--ink); }
+.t-credit .short { display: none; }
+.t-head .t-credit .get-history { padding: 3px 12px; margin-left: 4px; font-size: 15px; border-color: var(--rose); color: var(--rose); font-weight: 600; }
 .t-head .out { background: var(--rose); border-color: var(--rose); color: #fff; font-weight: 600; }
 .t-others { display: flex; align-items: center; gap: 8px; padding: 0 18px 10px; overflow-x: auto; white-space: nowrap; color: var(--muted); }
 .t-others button { color: var(--ink); flex: none; }
-.t-pane { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); background: var(--card); padding: 28px; -webkit-overflow-scrolling: touch; }
+.t-pane { flex: 1; min-height: 0; overflow: auto; touch-action: pan-x pan-y; cursor: grab; border-top: 1px solid var(--line); background: var(--card); padding: 28px; -webkit-overflow-scrolling: touch; }
 .t-size { margin: 0 auto; }
 .t-map { position: relative; transform-origin: 0 0; }
+.t-pane.dragging { cursor: grabbing; user-select: none; }
 .t-map svg { position: absolute; inset: 0; overflow: visible; }
 .t-map path { fill: none; stroke: #b89f86; stroke-width: 2.5; }
 .t-map .pair { stroke: var(--rose); stroke-width: 4; }
@@ -401,4 +406,9 @@ body.desking { overflow: hidden; }
   .t-panel { max-height: 54%; padding: 12px 14px; }
   .t-who img, .t-who i { width: 64px; height: 64px; }
   .t-tip { bottom: 80px; }
+  .t-zoom { flex-direction: column; right: 12px; bottom: 84px; }
+  .t-zoom button { width: 50px; height: 46px; box-shadow: 0 2px 10px #5a3b2422; }
+  .t-tip { left: 12px; right: 76px; margin: 0; max-width: none; width: auto; border-radius: 16px; }
+  .t-credit { font-size: 14px; margin-top: 0; }
+  .t-credit .long { display: none; } .t-credit .short { display: inline; }
 }

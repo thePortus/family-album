@@ -191,7 +191,8 @@ export function layout(start, g, born = () => null) {
 }
 
 // ------------------------------------------------------------------ the page
-export function createTree({ D, help, media, esc, photosOf, showPerson, openSheet, closeSheet }) {
+export function createTree({ D, help, media, esc, photosOf, showPerson, openSheet, closeSheet, fileUrl }) {
+  const H = D.site.history; // Mike's family history: credited at the top, and a download
   const { kin } = help;
   const get = (n, f) => kin.get(n, f);
   const el = document.createElement('div');
@@ -355,7 +356,8 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     const some = (k, w) => (k === 1 ? `the ${w}` : `${k} ${w}s`);
     const row = (label, kind, names) => (names.length ? `<p class="t-row"><span>${label}</span>${names.map((m) => `<span class="t-link"><button data-go="${esc(m)}">${esc(m)}</button>${kind === 'sibling' && !g.linked(sel).includes(m) ? '' : `<button class="x" data-kind="${kind}" data-m="${esc(m)}" aria-label="Remove ${esc(m)}">✕</button>`}</span>`).join('')}</p>` : '');
     el.innerHTML = `<div class="t-head"><button class="back">‹ Back to the album</button><h2>Family tree</h2>
-        <button class="find-one">Find someone</button>${split ? `<button class="older" aria-pressed="${older}">${older ? 'Hide' : 'Show'} older generations</button>` : ''}${undo.length ? '<button class="undo">Undo</button>' : ''}${n ? `<button class="out">${n} to send</button>` : ''}</div>
+        <button class="find-one">Find someone</button>${split ? `<button class="older" aria-pressed="${older}">${older ? 'Hide' : 'Show'} older generations</button>` : ''}${undo.length ? '<button class="undo">Undo</button>' : ''}${n ? `<button class="out">${n} to send</button>` : ''}
+        ${H ? `<p class="t-credit"><span class="long">Much of this tree comes from <i>${esc(H.title)}</i>, ${esc(H.by)}’s history of the family${H.when ? ` (${esc(H.when)})` : ''}.</span><span class="short">From ${esc(H.by)}’s <i>${esc(H.title)}</i>.</span> <button class="get-history">Download it</button><span class="t-credit-msg" role="status"></span></p>` : ''}</div>
       ${others.length ? `<div class="t-others"><span>Not connected yet:</span>${others.map((o, i) => `<button data-o="${i}">${esc(o[0])}${o.length > 1 ? ` and ${o.length - 1} more` : ''}</button>`).join('')}</div>` : ''}
       <div class="t-pane${split && !older ? ' up' : ''}">${L ? `<div class="t-size"><div class="t-map" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" aria-hidden="true">${L.lines.map((l) => `<path class="${l.k}" d="${l.d}"/>`).join('')}</svg>
         ${split && !older ? [...L.pos].filter(([m]) => g.parents(m).some((q) => !split.seen.has(q))).map(([m, p]) => `<button class="t-up" data-up="${esc(m)}" aria-label="Show ${esc(m)}’s parents and earlier family" style="left:${p.x - W / 2}px;top:${p.y - 50}px">↑ Earlier family</button>`).join('') : ''}
@@ -400,9 +402,22 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
       if (was) { pane.scrollLeft = was.x; pane.scrollTop = was.y; }
       if (centre || !was) middle(sel || root);
       each('.t-zoom button', (b) => (b.onclick = () => { size(+b.dataset.z ? zoom * b.dataset.z : fit()); }));
+      gestures(pane, q('.t-size'), size, () => zoom);
     }
     q('.back').onclick = leave;
     q('.find-one').onclick = () => pick({ title: 'Who are you looking for?', chosen: select });
+    if (q('.get-history')) q('.get-history').onclick = async () => {
+      const b = q('.get-history'), msg = q('.t-credit-msg');
+      b.disabled = true; msg.textContent = ' Getting it ready…';
+      try {
+        const a = document.createElement('a');
+        a.href = await fileUrl(H.file, H.type);
+        a.download = H.name;
+        a.click();
+        msg.textContent = ' It’s in your downloads.';
+      } catch { msg.textContent = ' Sorry, it didn’t download. Try again?'; }
+      b.disabled = false;
+    };
     if (q('.older')) q('.older').onclick = () => { older = !older; said = ''; if (!older && !split.seen.has(root)) { sel = null; root = hub(split.seen); } draw(true); };
     each('[data-up]', (b) => (b.onclick = () => { older = true; sel = null; root = b.dataset.up; said = ''; draw(true); }));
     if (q('.undo')) q('.undo').onclick = () => { undo.pop().forEach(([m, f, v]) => kin.put(m, f, v)); said = 'Undone.'; kin.done(); draw(true); };
@@ -415,6 +430,46 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
       if (b.dataset.do === 'see') { leave(); showPerson(sel); } else if (b.dataset.do === 'face') choosePicture(sel); else help.person(sel, () => draw());
     }));
     if (q('.shut')) q('.shut').onclick = () => { sel = null; said = ''; draw(); };
+  }
+  // Zoom with two fingers (or a trackpad pinch, or Ctrl and the mouse wheel), keeping the spot under
+  // the fingers still; one finger scrolls as usual, and on a computer the tree can be dragged.
+  function gestures(pane, box, size, now) {
+    const at = (z, x, y) => { // zoom to z with the point (x, y) on screen staying where it is
+      const r0 = box.getBoundingClientRect(), z0 = now(), mx = (x - r0.left) / z0, my = (y - r0.top) / z0;
+      size(z, false);
+      const r1 = box.getBoundingClientRect(), z1 = now();
+      pane.scrollLeft += r1.left + mx * z1 - x;
+      pane.scrollTop += r1.top + my * z1 - y;
+    };
+    let pinch = null;
+    const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+    pane.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { const p = two(e); pinch = { ...p, z: now() }; } }, { passive: true });
+    pane.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const p = two(e);
+      at(pinch.z * (p.d / pinch.d), p.x, p.y);
+      pane.scrollLeft -= p.x - pinch.x; pane.scrollTop -= p.y - pinch.y; // two fingers moving together pan
+      pinch.x = p.x; pinch.y = p.y;
+    }, { passive: false });
+    pane.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; });
+    ['gesturestart', 'gesturechange'].forEach((t) => pane.addEventListener(t, (e) => e.preventDefault())); // Safari: no page zoom
+    pane.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); at(now() * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); }, { passive: false });
+    let drag = null, moved = false;
+    pane.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, l: pane.scrollLeft, t: pane.scrollTop }; moved = false; });
+    gestures.off?.(); // the tree redraws often: one set of page-wide listeners
+    const move = (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      moved = true; pane.classList.add('dragging');
+      pane.scrollLeft = drag.l - dx; pane.scrollTop = drag.t - dy;
+    };
+    const up = () => { drag = null; pane.classList.remove('dragging'); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    gestures.off = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    pane.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true); // a drag isn't a tap on a card
   }
   function hide() { el.hidden = true; document.body.classList.remove('desking'); }
   function leave() { hide(); history.replaceState(null, '', location.pathname); }

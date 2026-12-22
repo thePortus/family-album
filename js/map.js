@@ -2,7 +2,7 @@
 // The town search runs on this device (vendor/towns.txt). The map drawing itself comes from OpenFreeMap,
 // which sees which area is on screen, and nothing about the picture.
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
-import { makeStyle } from './mapstyle.js?v=8a39ab757d';
+import { makeStyle } from './mapstyle.js?v=186f40c162';
 
 const fold = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const far = ([a, b], [c, d]) => Math.hypot(a - c, (b - d) * Math.cos((a * Math.PI) / 180));
