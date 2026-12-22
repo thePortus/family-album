@@ -1,9 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=e3438c6242';
-import { createShow } from './show.js?v=e3438c6242';
-import { createHelp, drawSpots } from './help.js?v=e3438c6242';
-import { createTree } from './tree.js?v=e3438c6242';
+import * as C from './crypto.js?v=afd5249a26';
+import { createShow } from './show.js?v=afd5249a26';
+import { createHelp, drawSpots } from './help.js?v=afd5249a26';
+import { createTree } from './tree.js?v=afd5249a26';
+import { createPlayer, prime } from './player.js?v=afd5249a26';
+import { createIntro } from './intro.js?v=afd5249a26';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -38,6 +40,7 @@ function showLock() {
   const form = $('#lock form');
   form.onsubmit = async (e) => {
     e.preventDefault();
+    prime(); // the Open tap lets the music start once the album is ready
     const btn = $('button', form);
     btn.disabled = true; btn.textContent = 'Opening…';
     try {
@@ -129,7 +132,12 @@ async function start(data) {
   const first = Math.min(...yrs);
   $('#hero-span').textContent = `${Math.floor(first / 10) * 10}s to today`;
   $('#subtitle').textContent = D.site.subtitle || `${pics.length.toLocaleString()} photographs, ${D.people.length ? `${D.people.length} people, ` : ''}one family`;
-  S.show = createShow({ media, fileUrl, esc, whenLong, music: D.site.music || [] });
+  S.player = createPlayer({ fileUrl, esc, music: D.site.music || [] });
+  S.show = createShow({ media, esc, whenLong, player: S.player });
+  const num = { people: D.people.length, photos: pics.length, years: new Date().getFullYear() - first };
+  S.intro = createIntro({ esc, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
+  $('#btn-intro').hidden = !D.site.intro?.length;
+  $('#btn-intro').onclick = () => S.intro.open();
   $('#btn-play').onclick = () => S.show.open(S.filter ? S.list : highlights(), 0);
   $('#btn-people').onclick = peopleSheet;
   $('#btn-tree').onclick = () => S.tree.open();
@@ -155,8 +163,10 @@ async function start(data) {
   if (h === 'tree') return S.tree.open();
   if (h.startsWith('photo=') && openPhoto(h.slice(6))) return;
   if (h.startsWith('person=')) setFilter(personFilter(h.slice(7)));
-  const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`;
-  if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); }
+  const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`, intro = `memories:intro:${meta.kdf?.salt || 'plain'}`;
+  const note = () => { if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); } };
+  // the first time on a device: the opening message, then the note about looking after the album
+  if (D.site.intro?.length && !localStorage.getItem(intro)) { localStorage.setItem(intro, '1'); S.intro.open(note); } else note();
 }
 
 function welcome() {
