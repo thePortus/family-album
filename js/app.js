@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=afd5249a26';
-import { createShow } from './show.js?v=afd5249a26';
-import { createHelp, drawSpots } from './help.js?v=afd5249a26';
-import { createTree } from './tree.js?v=afd5249a26';
-import { createPlayer, prime } from './player.js?v=afd5249a26';
-import { createIntro } from './intro.js?v=afd5249a26';
+import * as C from './crypto.js?v=e21976c35d';
+import { createShow } from './show.js?v=e21976c35d';
+import { createHelp, drawSpots } from './help.js?v=e21976c35d';
+import { createTree } from './tree.js?v=e21976c35d';
+import { createPlayer, prime } from './player.js?v=e21976c35d';
+import { createIntro } from './intro.js?v=e21976c35d';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -135,7 +135,7 @@ async function start(data) {
   S.player = createPlayer({ fileUrl, esc, music: D.site.music || [] });
   S.show = createShow({ media, esc, whenLong, player: S.player });
   const num = { people: D.people.length, photos: pics.length, years: new Date().getFullYear() - first };
-  S.intro = createIntro({ esc, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
+  S.intro = createIntro({ esc, player: S.player, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
   $('#btn-intro').hidden = !D.site.intro?.length;
   $('#btn-intro').onclick = () => S.intro.open();
   $('#btn-play').onclick = () => S.show.open(S.filter ? S.list : highlights(), 0);

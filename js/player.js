@@ -89,6 +89,11 @@ export function createPlayer({ fileUrl, music, esc }) {
   if (music.length) load(0);
   return {
     muted: () => muted,
+    // the opening message starts the songs over from the first one
+    restart: () => load(0),
+    // true while the browser still wants a tap before it plays sound
+    needsTap: () => !unlocked && !muted && music.length > 0,
+    play: () => { prime(); go(); },
     setMuted,
     toggle: () => setMuted(!muted),
     onChange: (f) => { listeners.add(f); f(muted); },

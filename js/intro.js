@@ -3,7 +3,7 @@
 // after the one before; a part that starts with a number counts up to it.
 const GAP = 3400; // ms between parts
 
-export function createIntro({ parts, sign, esc }) {
+export function createIntro({ parts, sign, esc, player }) {
   const el = document.createElement('div');
   el.className = 'intro';
   el.hidden = true;
@@ -33,6 +33,7 @@ export function createIntro({ parts, sign, esc }) {
     timers.forEach(clearTimeout); timers = [];
     el.innerHTML = `
       <button class="i-skip">Skip</button>
+      <button class="i-music" hidden>♪ Tap for music</button>
       <div class="i-body">${parts.map(part).join('')}${sign ? `<p class="i-part i-sign" data-k="${parts.length}">${esc(sign)}</p>` : ''}</div>
       <button class="i-go">Open the album</button>`;
     el.hidden = false;
@@ -44,6 +45,11 @@ export function createIntro({ parts, sign, esc }) {
     });
     timers.push(setTimeout(() => el.querySelector('.i-go').classList.add('on'), (parts.length - 1) * GAP + 300 + 3600));
     el.querySelector('.i-skip').onclick = close;
+    // the songs start over with the message; if the browser wants a tap first, offer one
+    player?.restart();
+    const mus = el.querySelector('.i-music');
+    timers.push(setTimeout(() => { if (player?.needsTap()) mus.hidden = false; }, 1200));
+    mus.onclick = () => { player.play(); mus.hidden = true; };
     el.querySelector('.i-go').onclick = close;
   }
   function close() {
@@ -52,5 +58,7 @@ export function createIntro({ parts, sign, esc }) {
     setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); document.body.classList.remove('noscroll'); const d = done; done = null; d?.(); }, 700);
   }
   document.addEventListener('keydown', (e) => { if (!el.hidden && e.key === 'Escape') close(); });
+  // any tap lets the music start; then the music button goes
+  el.addEventListener('pointerdown', () => setTimeout(() => { const m = el.querySelector('.i-music'); if (m && !player?.needsTap()) m.hidden = true; }, 600));
   return { open, isOpen: () => !el.hidden };
 }
