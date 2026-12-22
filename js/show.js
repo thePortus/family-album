@@ -7,7 +7,10 @@ const MOVES = [
   ['1.13', '-1%', '-1.5%', '1.03', '1%', '1%'],
 ];
 
-export function createShow({ media, esc, whenLong, player }) {
+export function createShow({ media, esc, whenLong, player, noLabels = [] }) {
+  const quiet = new Set(noLabels); // never labelled: everyone knows who they are
+  const NAMES = 'memories:show-names';
+  let names = localStorage.getItem(NAMES) !== '0';
   const el = document.createElement('div');
   el.className = 'show';
   el.hidden = true;
@@ -19,6 +22,7 @@ export function createShow({ media, esc, whenLong, player }) {
       <button data-a="back" aria-label="Previous">‹</button>
       <button data-a="play" class="big" aria-label="Pause or play">❚❚</button>
       <button data-a="fwd" aria-label="Next">›</button>
+      <button data-a="names" aria-label="Names on or off" title="Names on or off">Aa</button>
       <button data-a="music" aria-label="Music on or off" hidden>♪</button>
       <button data-a="close" aria-label="Close">✕</button>
     </div>
@@ -66,7 +70,8 @@ export function createShow({ media, esc, whenLong, player }) {
     let url;
     try { url = await media(p.id, 'd'); } catch { url = await media(p.id, 't'); }
     if (t !== tok) return;
-    await new Promise((r) => { const im = new Image(); im.onload = im.onerror = r; im.src = url; });
+    const im = new Image();
+    await new Promise((r) => { im.onload = im.onerror = r; im.src = url; });
     if (t !== tok) return;
     layer ^= 1;
     const s = slides[layer], o = slides[layer ^ 1];
@@ -77,12 +82,29 @@ export function createShow({ media, esc, whenLong, player }) {
     s.style.setProperty('--dur', `${SECS + 2}s`);
     s.classList.remove('move'); void s.offsetWidth; s.classList.add('on', 'move');
     o.classList.remove('on');
+    label(s, p, im, t);
     $('.cap .when').textContent = whenLong(p);
     $('.cap .txt').textContent = [p.caption, (p.people || []).join(', ')].filter(Boolean)[0] || p.event || '';
     $('.cap').classList.add('on');
     const nx = items[i + 1];
     if (nx && !nx.card) media(nx.p.id, 'd');
     if (playing) timer = setTimeout(() => showAt(i + 1), SECS * 1000);
+  }
+
+  // Who is who: each known face gets its name just below it, fading in a moment after the photo
+  // arrives and out again before it goes. The labels ride on the slide, so they drift with the pan.
+  function label(s, p, im, t) {
+    let box = s.querySelector('.names');
+    if (!box) { box = document.createElement('div'); box.className = 'names'; s.append(box); }
+    box.classList.remove('on');
+    box.innerHTML = '';
+    const who = Object.entries(p.spots || {}).filter(([n]) => !quiet.has(n));
+    if (!who.length || !im.naturalWidth) return;
+    const W = s.clientWidth, H = s.clientHeight, k = Math.min(W / im.naturalWidth, H / im.naturalHeight);
+    const w = im.naturalWidth * k, h = im.naturalHeight * k, x0 = (W - w) / 2, y0 = (H - h) / 2;
+    box.innerHTML = who.map(([n, [x, y]]) => `<span style="left:${Math.round(x0 + x * w)}px;top:${Math.round(y0 + y * h)}px">${esc(n)}</span>`).join('');
+    setTimeout(() => { if (t === tok && names) box.classList.add('on'); }, 1300);
+    setTimeout(() => { if (t === tok) box.classList.remove('on'); }, (SECS - 1.4) * 1000);
   }
 
   function setPlaying(v) {
@@ -104,6 +126,7 @@ export function createShow({ media, esc, whenLong, player }) {
     else if (a === 'back') showAt(i - 1);
     else if (a === 'fwd') showAt(i + 1);
     else if (a === 'music') player?.toggle();
+    else if (a === 'names') { names = !names; localStorage.setItem(NAMES, names ? '1' : '0'); $('[data-a=names]').classList.toggle('off', !names); if (!names) slides.forEach((x) => x.querySelector('.names')?.classList.remove('on')); }
   });
   el.addEventListener('mousemove', poke);
   document.addEventListener('keydown', (e) => {
@@ -118,14 +141,17 @@ export function createShow({ media, esc, whenLong, player }) {
   el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
   el.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) showAt(i + (dx < 0 ? 1 : -1)); x0 = null; });
 
-  function open(list, start = 0) {
-    if (!list.length) return;
+  let after = null;
+  function open(list, start = 0, then = null) { // then: called once the show is closed
+    if (!list.length) return then?.();
+    after = typeof then === 'function' ? then : null;
     const b = buildItems(list, start);
     items = b.out;
     el.hidden = false;
     document.body.classList.add('noscroll');
     playing = true;
     $('[data-a=play]').textContent = '❚❚';
+    $('[data-a=names]').classList.toggle('off', !names);
     el.requestFullscreen?.().catch(() => {});
     navigator.wakeLock?.request('screen').then((w) => (wake = w)).catch(() => {});
     poke();
@@ -138,6 +164,7 @@ export function createShow({ media, esc, whenLong, player }) {
     document.body.classList.remove('noscroll');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     wake?.release?.(); wake = null;
+    const f = after; after = null; f?.();
   }
   return { open, close, isOpen: () => !el.hidden };
 }

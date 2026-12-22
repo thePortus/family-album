@@ -159,6 +159,10 @@ body.noscroll .player { display: none; }
 .show.show-ui .ui { opacity: 1; }
 .show .ui button { width: 50px; height: 50px; border-radius: 50%; border: 0; background: #ffffff22; color: #fff; font-size: 20px; backdrop-filter: blur(6px); }
 .show .ui button.off { opacity: 0.4; }
+.show .names { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
+.show .names.on { opacity: 1; }
+.show .names span { position: absolute; transform: translate(-50%, clamp(26px, 5vh, 48px)); padding: 2px 11px; border-radius: 999px; background: #0d0b09a8; color: #fbf3e8; font: 500 clamp(13px, 1.5vw, 17px)/1.4 var(--sans); white-space: nowrap; text-shadow: 0 1px 2px #000a; backdrop-filter: blur(2px); }
+.show .ui [data-a=names] { font: 600 17px var(--serif); }
 .show .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #ffffff14; }
 .show .bar i { display: block; height: 100%; background: #e0a283; transition: width 0.6s; }
 

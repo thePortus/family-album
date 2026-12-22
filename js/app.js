@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=186f40c162';
-import { createShow } from './show.js?v=186f40c162';
-import { createHelp, drawSpots } from './help.js?v=186f40c162';
-import { createTree } from './tree.js?v=186f40c162';
-import { createPlayer, prime } from './player.js?v=186f40c162';
-import { createIntro } from './intro.js?v=186f40c162';
+import * as C from './crypto.js?v=e01e8a5565';
+import { createShow } from './show.js?v=e01e8a5565';
+import { createHelp, drawSpots } from './help.js?v=e01e8a5565';
+import { createTree } from './tree.js?v=e01e8a5565';
+import { createPlayer, prime } from './player.js?v=e01e8a5565';
+import { createIntro } from './intro.js?v=e01e8a5565';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -133,7 +133,7 @@ async function start(data) {
   $('#hero-span').textContent = `${Math.floor(first / 10) * 10}s to today`;
   $('#subtitle').textContent = D.site.subtitle || `${pics.length.toLocaleString()} photographs, ${D.people.length ? `${D.people.length} people, ` : ''}one family`;
   S.player = createPlayer({ fileUrl, esc, music: D.site.music || [] });
-  S.show = createShow({ media, esc, whenLong, player: S.player });
+  S.show = createShow({ media, esc, whenLong, player: S.player, noLabels: D.site.no_labels || [] });
   const num = { people: D.people.length, photos: pics.length, years: new Date().getFullYear() - first };
   S.intro = createIntro({ esc, player: S.player, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
   $('#btn-intro').hidden = !D.site.intro?.length;
@@ -174,7 +174,11 @@ async function start(data) {
   const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`, intro = `memories:intro:${meta.kdf?.salt || 'plain'}`;
   const note = () => { if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); } };
   // the first time on a device: the opening message, then the note about looking after the album
-  if (D.site.intro?.length && !localStorage.getItem(intro)) { localStorage.setItem(intro, '1'); S.intro.open(note); } else note();
+  if (D.site.intro?.length && !localStorage.getItem(intro)) {
+    localStorage.setItem(intro, '1');
+    // then the slideshow plays by itself; the note waits until it's closed
+    S.intro.open(note, { label: 'Play the album', auto: 7000, run: (then) => S.show.open(highlights(), 0, then) });
+  } else note();
 }
 
 function welcome() {
