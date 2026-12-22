@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=0e4a8a5491';
+import * as C from './crypto.js?v=4060b388d8';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -14,11 +14,11 @@ const BEGIN = '-----BEGIN ALBUM CHANGES-----', END = '-----END ALBUM CHANGES----
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Name labels over a picture. `spots` are fractions of the picture, which sits somewhere inside `box`.
-export function drawSpots(box, img, spots, esc) {
+export function drawSpots(box, img, spots, esc, shown = (n) => n) {
   box.querySelectorAll('.spot').forEach((x) => x.remove());
   const b = box.getBoundingClientRect(), r = img.getBoundingClientRect();
   if (!r.width) return;
-  box.insertAdjacentHTML('beforeend', Object.entries(spots || {}).map(([n, [x, y]]) => `<span class="spot" style="left:${Math.round(r.left - b.left + x * r.width)}px;top:${Math.round(r.top - b.top + y * r.height)}px">${esc(n)}</span>`).join(''));
+  box.insertAdjacentHTML('beforeend', Object.entries(spots || {}).map(([n, [x, y]]) => `<span class="spot" style="left:${Math.round(r.left - b.left + x * r.width)}px;top:${Math.round(r.top - b.top + y * r.height)}px">${esc(shown(n))}</span>`).join(''));
 }
 
 export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe, occasions, onChange, openSheet, closeSheet, openTree }) {
@@ -134,7 +134,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=0e4a8a5491').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=4060b388d8').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });

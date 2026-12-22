@@ -192,6 +192,7 @@ export function layout(start, g, born = () => null) {
 
 // ------------------------------------------------------------------ the page
 export function createTree({ D, help, media, esc, photosOf, showPerson, openSheet, closeSheet, fileUrl }) {
+  const shown = (n) => (D.site.display || {})[n] || n; // the name someone goes by
   const H = D.site.history; // Mike's family history: credited at the top, and a download
   const { kin } = help;
   const get = (n, f) => kin.get(n, f);
@@ -354,18 +355,18 @@ export function createTree({ D, help, media, esc, photosOf, showPerson, openShee
     const n = help.unsent();
     const x = sel && (kin.people.get(sel) || {}), count = sel ? pictures(sel).length : 0, papers = sel ? photosOf(sel).length - count : 0;
     const some = (k, w) => (k === 1 ? `the ${w}` : `${k} ${w}s`);
-    const row = (label, kind, names) => (names.length ? `<p class="t-row"><span>${label}</span>${names.map((m) => `<span class="t-link"><button data-go="${esc(m)}">${esc(m)}</button>${kind === 'sibling' && !g.linked(sel).includes(m) ? '' : `<button class="x" data-kind="${kind}" data-m="${esc(m)}" aria-label="Remove ${esc(m)}">✕</button>`}</span>`).join('')}</p>` : '');
+    const row = (label, kind, names) => (names.length ? `<p class="t-row"><span>${label}</span>${names.map((m) => `<span class="t-link"><button data-go="${esc(m)}">${esc(shown(m))}</button>${kind === 'sibling' && !g.linked(sel).includes(m) ? '' : `<button class="x" data-kind="${kind}" data-m="${esc(m)}" aria-label="Remove ${esc(m)}">✕</button>`}</span>`).join('')}</p>` : '');
     el.innerHTML = `<div class="t-head"><button class="back">‹ Back to the album</button><h2>Family tree</h2>
         <button class="find-one">Find someone</button>${split ? `<button class="older" aria-pressed="${older}">${older ? 'Hide' : 'Show'} older generations</button>` : ''}${undo.length ? '<button class="undo">Undo</button>' : ''}${n ? `<button class="out">${n} to send</button>` : ''}
         ${H ? `<p class="t-credit"><span class="long">Much of this tree comes from <i>${esc(H.title)}</i>, ${esc(H.by)}’s history of the family${H.when ? ` (${esc(H.when)})` : ''}.</span><span class="short">From ${esc(H.by)}’s <i>${esc(H.title)}</i>.</span> <button class="get-history">Download it</button><span class="t-credit-msg" role="status"></span></p>` : ''}</div>
       ${others.length ? `<div class="t-others"><span>Not connected yet:</span>${others.map((o, i) => `<button data-o="${i}">${esc(o[0])}${o.length > 1 ? ` and ${o.length - 1} more` : ''}</button>`).join('')}</div>` : ''}
       <div class="t-pane${split && !older ? ' up' : ''}">${L ? `<div class="t-size"><div class="t-map" style="width:${L.w}px;height:${L.h}px"><svg width="${L.w}" height="${L.h}" aria-hidden="true">${L.lines.map((l) => `<path class="${l.k}" d="${l.d}"/>`).join('')}</svg>
         ${split && !older ? [...L.pos].filter(([m]) => g.parents(m).some((q) => !split.seen.has(q))).map(([m, p]) => `<button class="t-up" data-up="${esc(m)}" aria-label="Show ${esc(m)}’s parents and earlier family" style="left:${p.x - W / 2}px;top:${p.y - 50}px">↑ Earlier family</button>`).join('') : ''}
-        ${[...L.pos].map(([m, p]) => `<button class="t-card${m === sel ? ' on' : ''}" data-go="${esc(m)}" aria-pressed="${m === sel}" style="left:${p.x - W / 2}px;top:${p.y}px">${circle(m)}<b>${esc(m.replace(/ \(.*\)$/, ''))}</b><span>${life(kin.people.get(m))}</span></button>`).join('')}</div></div>`
+        ${[...L.pos].map(([m, p]) => `<button class="t-card${m === sel ? ' on' : ''}" data-go="${esc(m)}" aria-pressed="${m === sel}" style="left:${p.x - W / 2}px;top:${p.y}px">${circle(m)}<b>${esc(shown(m).replace(/ \(.*\)$/, ''))}</b><span>${life(kin.people.get(m))}</span></button>`).join('')}</div></div>`
     : '<p class="none">Nobody is connected yet. Tap “Find someone” to start with one person, then add their family.</p>'}</div>
       ${L ? '<div class="t-zoom"><button data-z="1.25" aria-label="Bigger">+</button><button data-z="0.8" aria-label="Smaller">−</button><button data-z="0" class="fit">Fit</button></div>' : ''}
       ${sel ? `<div class="t-panel"><button class="shut" aria-label="Close">✕</button>
-        <div class="t-who">${circle(sel)}<div><h3>${esc(sel)}</h3><p>${esc([x.full !== sel && x.full, x.about, life(x)].filter(Boolean).join(' · '))}</p>
+        <div class="t-who">${circle(sel)}<div><h3>${esc(shown(sel))}</h3><p>${esc([x.full !== sel && x.full || (shown(sel) !== sel && sel), x.about, life(x)].filter(Boolean).join(' · '))}</p>
           <p class="t-do">${count || papers ? `<button data-do="see">See ${[count && some(count, 'photo'), papers && some(papers, 'record')].filter(Boolean).join(' and ')}</button>` : ''}${count > 1 ? '<button data-do="face">Change picture</button>' : ''}<button data-do="edit">Edit details</button></p></div></div>
         ${x.bio ? x.bio.split(/\n+/).map((t) => `<p class="t-bio">${esc(t)}</p>`).join('') : ''}
         ${row('Parents', 'parent', g.parents(sel))}${row('Married to or with', 'partner', g.partners(sel))}${row('Brothers and sisters', 'sibling', g.siblings(sel))}${row('Children', 'child', g.children(sel))}

@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=0e4a8a5491';
-import { createShow } from './show.js?v=0e4a8a5491';
-import { createHelp, drawSpots } from './help.js?v=0e4a8a5491';
-import { createTree } from './tree.js?v=0e4a8a5491';
-import { createPlayer, prime } from './player.js?v=0e4a8a5491';
-import { createIntro } from './intro.js?v=0e4a8a5491';
+import * as C from './crypto.js?v=4060b388d8';
+import { createShow } from './show.js?v=4060b388d8';
+import { createHelp, drawSpots } from './help.js?v=4060b388d8';
+import { createTree } from './tree.js?v=4060b388d8';
+import { createPlayer, prime } from './player.js?v=4060b388d8';
+import { createIntro } from './intro.js?v=4060b388d8';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -91,12 +91,14 @@ const decadeOf = (p) => (p.year ? Math.floor(p.year / 10) * 10 : p.y0 ? Math.flo
 const era = (d) => (d == null ? 'none' : d < 1950 ? 'old' : d < 1970 ? 'mid' : d < 1990 ? 'kodak' : d < 2005 ? 'glossy' : 'digital');
 const born = (n) => D.people.find((x) => x.name === n)?.born;
 function ageText(p, n) {
-  if (p.ages && p.ages[n] != null) return `${n}, ${p.ages[n]}`;
+  const s = shown(n);
+  if (p.ages && p.ages[n] != null) return `${s}, ${p.ages[n]}`;
   const b = !p.record && born(n);
-  if (b && p.year) return `${n}, ${p.year - b}`;
-  if (b && p.y0) { const a = Math.round((p.y0 + p.y1) / 2 - b); if (a >= 0) return `${n}, about ${a}`; }
-  return n;
+  if (b && p.year) return `${s}, ${p.year - b}`;
+  if (b && p.y0) { const a = Math.round((p.y0 + p.y1) / 2 - b); if (a >= 0) return `${s}, about ${a}`; }
+  return s;
 }
+let shown = (n) => n;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function whenLong(p) {
   if (p.date) { const [y, m, d] = p.date.split('-').map(Number); return d ? `${MONTHS[m - 1]} ${d}, ${y}` : `${MONTHS[m - 1]} ${y}`; }
@@ -121,6 +123,8 @@ const lived = (x) => (x.born && x.died ? `${x.born}–${x.died}` : x.born ? `bor
 // ------------------------------------------------------------------ album
 async function start(data) {
   D = data;
+  const nick = D.site.display || {};
+  shown = (n) => nick[n] || n; // the name someone goes by (Bill Mullen Jr. is just Bill Mullen in the album)
   S.help = createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFamily, observe: (im) => io.observe(im), occasions: OCC, openSheet, closeSheet, openTree: (n) => S.tree.open(n), onChange: (redraw) => { if (redraw) render(); helpBadge(); } });
   await S.help.load();
   S.tree = createTree({ D, help: S.help, media, esc, fileUrl, photosOf: (n) => D.photos.filter((p) => !p.hidden && (p.people || []).includes(n)), showPerson: (n) => setFilter(personFilter(n)), openSheet, closeSheet });
@@ -133,7 +137,7 @@ async function start(data) {
   $('#hero-span').textContent = `${Math.floor(first / 10) * 10}s to today`;
   $('#subtitle').textContent = D.site.subtitle || `${pics.length.toLocaleString()} photographs, ${D.people.length ? `${D.people.length} people, ` : ''}one family`;
   S.player = createPlayer({ fileUrl, esc, music: D.site.music || [] });
-  S.show = createShow({ media, esc, whenLong, player: S.player, noLabels: D.site.no_labels || [], crowd: D.site.label_crowd || 0 });
+  S.show = createShow({ media, esc, whenLong, player: S.player, noLabels: D.site.no_labels || [], crowd: D.site.label_crowd || 0, shown });
   const num = { people: D.people.length, photos: pics.length, years: new Date().getFullYear() - first };
   S.intro = createIntro({ esc, player: S.player, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
   $('#btn-intro').hidden = !D.site.intro?.length;
@@ -256,7 +260,7 @@ function render() {
     const x = S.filter.person && who(S.filter.person);
     $('span', f).textContent = [S.filter.label, x?.about, x && lived(x), tally(list)].filter(Boolean).join(' · ');
     $('.about', f).hidden = $('.in-tree', f).hidden = !S.filter.person;
-    $('.play b', f).textContent = S.filter.person ? `Play ${S.filter.person}’s photos` : 'Play these';
+    $('.play b', f).textContent = S.filter.person ? `Play ${shown(S.filter.person)}’s photos` : 'Play these';
   }
   $('#tb-play').hidden = !!S.filter;
 }
@@ -315,7 +319,7 @@ function setFilter(f, top = false) {
 }
 // back to the whole album, at the top of the page
 function goHome() { setFilter(null, true); }
-const personFilter = (n) => ({ label: n, person: n, hash: `person=${encodeURIComponent(n)}`, test: (p) => (p.people || []).includes(n) });
+const personFilter = (n) => ({ label: shown(n), person: n, hash: `person=${encodeURIComponent(n)}`, test: (p) => (p.people || []).includes(n) });
 
 // ------------------------------------------------------------------ people
 function peopleSheet() {
@@ -324,7 +328,7 @@ function peopleSheet() {
   const sheet = $('#sheet');
   $('.sheet-body', sheet).innerHTML = `<h2>The people in these pictures</h2>
     <p class="muted">Tap someone to see their life in photographs.</p>
-    <div class="people">${D.people.filter((x) => first.has(x.name) && (!S.family || !x.family?.length || hasFamily(x.family, S.family))).map((x) => `<button data-n="${esc(x.name)}"><img data-id="${x.photo || first.get(x.name)?.id}" alt=""><b>${esc(x.name)}</b><span>${x.count} photo${x.count > 1 ? 's' : ''}${x.born ? ` · born ${x.born}` : ''}</span></button>`).join('')}</div>`;
+    <div class="people">${D.people.filter((x) => first.has(x.name) && (!S.family || !x.family?.length || hasFamily(x.family, S.family))).map((x) => `<button data-n="${esc(x.name)}"><img data-id="${x.photo || first.get(x.name)?.id}" alt=""><b>${esc(shown(x.name))}</b><span>${x.count} photo${x.count > 1 ? 's' : ''}${x.born ? ` · born ${x.born}` : ''}</span></button>`).join('')}</div>`;
   $$('.people img', sheet).forEach((im) => im.dataset.id !== 'undefined' && media(im.dataset.id, 't').then((u) => (im.src = u)));
   $$('.people button', sheet).forEach((b) => (b.onclick = () => { closeSheet(); setFilter(personFilter(b.dataset.n)); }));
   openSheet();
@@ -379,7 +383,7 @@ function setupViewer() {
     } else if (a === 'play') { const i = S.viewer; closeViewer(); playFrom(S.list, showKey(), i); }
     else if (e.target.closest('.v-people button')) { const n = e.target.closest('button').dataset.n; closeViewer(); setFilter(personFilter(n)); }
   });
-  const spots = () => { if (S.viewer >= 0) drawSpots($('.v-stage', v), $('.v-stage img', v), S.list[S.viewer].spots, esc); };
+  const spots = () => { if (S.viewer >= 0) drawSpots($('.v-stage', v), $('.v-stage img', v), S.list[S.viewer].spots, esc, shown); };
   $('.v-stage img', v).addEventListener('load', spots);
   window.addEventListener('resize', spots);
   let x0 = null;

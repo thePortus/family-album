@@ -7,7 +7,7 @@ const MOVES = [
   ['1.13', '-1%', '-1.5%', '1.03', '1%', '1%'],
 ];
 
-export function createShow({ media, esc, whenLong, player, noLabels = [], crowd = 0 }) {
+export function createShow({ media, esc, whenLong, player, noLabels = [], crowd = 0, shown = (n) => n }) {
   const quiet = new Set(noLabels); // labelled only in a crowd: everyone knows who they are
   const NAMES = 'memories:show-names';
   let names = localStorage.getItem(NAMES) !== '0';
@@ -109,7 +109,7 @@ export function createShow({ media, esc, whenLong, player, noLabels = [], crowd 
     // a face's height (from the face scan) puts the name just under the chin; a guess when it's unknown
     const hs = Object.values(p.face_h || {}).sort((a, b) => a - b), usual = hs.length ? hs[hs.length >> 1] : 0.06;
     const at = who.map(([n, [x, y]]) => [n, x0 + x * w, y0 + y * h, (p.face_h?.[n] || usual) * h]);
-    box.innerHTML = at.map(([n, x, y, fh]) => `<span style="left:${Math.round(x)}px;top:${Math.round(y + fh * 0.62 + 4)}px">${esc(n)}</span>`).join('');
+    box.innerHTML = at.map(([n, x, y, fh]) => `<span style="left:${Math.round(x)}px;top:${Math.round(y + fh * 0.62 + 4)}px">${esc(shown(n))}</span>`).join('');
     setTimeout(() => { if (t === tok && names) box.classList.add('on'); }, 1300);
     setTimeout(() => { if (t === tok) box.classList.remove('on'); }, (SECS - 1.4) * 1000);
     // where to zoom: the middle of the named faces, closer for one face than for a crowd
