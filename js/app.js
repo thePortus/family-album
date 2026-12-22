@@ -1,11 +1,11 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=9a43b72122';
-import { createShow } from './show.js?v=9a43b72122';
-import { createHelp, drawSpots } from './help.js?v=9a43b72122';
-import { createTree } from './tree.js?v=9a43b72122';
-import { createPlayer, prime } from './player.js?v=9a43b72122';
-import { createIntro } from './intro.js?v=9a43b72122';
+import * as C from './crypto.js?v=0e4a8a5491';
+import { createShow } from './show.js?v=0e4a8a5491';
+import { createHelp, drawSpots } from './help.js?v=0e4a8a5491';
+import { createTree } from './tree.js?v=0e4a8a5491';
+import { createPlayer, prime } from './player.js?v=0e4a8a5491';
+import { createIntro } from './intro.js?v=0e4a8a5491';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -133,7 +133,7 @@ async function start(data) {
   $('#hero-span').textContent = `${Math.floor(first / 10) * 10}s to today`;
   $('#subtitle').textContent = D.site.subtitle || `${pics.length.toLocaleString()} photographs, ${D.people.length ? `${D.people.length} people, ` : ''}one family`;
   S.player = createPlayer({ fileUrl, esc, music: D.site.music || [] });
-  S.show = createShow({ media, esc, whenLong, player: S.player, noLabels: D.site.no_labels || [] });
+  S.show = createShow({ media, esc, whenLong, player: S.player, noLabels: D.site.no_labels || [], crowd: D.site.label_crowd || 0 });
   const num = { people: D.people.length, photos: pics.length, years: new Date().getFullYear() - first };
   S.intro = createIntro({ esc, player: S.player, sign: D.site.intro_sign || '', parts: (D.site.intro || []).map((s) => s.replace(/\{(people|photos|years)\}/g, (_, k) => num[k].toLocaleString())) });
   $('#btn-intro').hidden = !D.site.intro?.length;

@@ -7,8 +7,8 @@ const MOVES = [
   ['1.13', '-1%', '-1.5%', '1.03', '1%', '1%'],
 ];
 
-export function createShow({ media, esc, whenLong, player, noLabels = [] }) {
-  const quiet = new Set(noLabels); // never labelled: everyone knows who they are
+export function createShow({ media, esc, whenLong, player, noLabels = [], crowd = 0 }) {
+  const quiet = new Set(noLabels); // labelled only in a crowd: everyone knows who they are
   const NAMES = 'memories:show-names';
   let names = localStorage.getItem(NAMES) !== '0';
   const el = document.createElement('div');
@@ -100,7 +100,9 @@ export function createShow({ media, esc, whenLong, player, noLabels = [] }) {
     if (!box) { box = document.createElement('div'); box.className = 'names'; s.append(box); }
     box.classList.remove('on');
     box.innerHTML = '';
-    const who = Object.entries(p.spots || {}).filter(([n]) => !quiet.has(n));
+    const all = Object.entries(p.spots || {}), core = all.filter(([n]) => quiet.has(n)).length;
+    const big = crowd > 0 && (p.faces_n || all.length) - core >= crowd; // plenty of other faces: name everyone
+    const who = all.filter(([n]) => big || !quiet.has(n));
     if (!names || !who.length || !im.naturalWidth) return null;
     const W = s.clientWidth, H = s.clientHeight, k = Math.min(W / im.naturalWidth, H / im.naturalHeight);
     const w = im.naturalWidth * k, h = im.naturalHeight * k, x0 = (W - w) / 2, y0 = (H - h) / 2;

@@ -3,7 +3,7 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=9a43b72122';
+import * as C from './crypto.js?v=0e4a8a5491';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -134,7 +134,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=9a43b72122').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=0e4a8a5491').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -172,11 +172,13 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     who: (p) => !(p.people || []).length && SNAPS.includes(p.kind),
     when: (p) => p.approx && p.src?.when === 'guess' && !E.edits[p.id]?.when?.v,
     where: (p) => !p.place && !where(p) && [...SNAPS, 'scenery'].includes(p.kind),
+    // names in the caption, but not which face is whose (so the slideshow can't put names by faces)
+    faces: (p) => SNAPS.includes(p.kind) && p.faces_n > 0 && (p.people || []).some((n) => !p.spots?.[n]),
   };
   const KINDS = Object.keys(NEEDS);
-  const ASKS = { who: 'people', when: 'when', where: 'place' };
-  const TABS = { who: 'Who is in it?', when: 'When was it?', where: 'Where was it?', people: 'People', skipped: 'Skipped', mine: 'Your changes' };
-  const HINT = { who: 'Nobody is named in these pictures yet.', when: 'We guessed when these were taken. You may know better.', where: 'These don’t say where they were taken.', skipped: 'The ones you skipped, in case something comes back to you.' };
+  const ASKS = { who: 'people', when: 'when', where: 'place', faces: 'people' };
+  const TABS = { who: 'Who is in it?', faces: 'Who is where?', when: 'When was it?', where: 'Where was it?', people: 'People', skipped: 'Skipped', mine: 'Your changes' };
+  const HINT = { who: 'Nobody is named in these pictures yet.', faces: 'These say who is in them, but not which face is whose. Tap a face in the picture, then tap their name.', when: 'We guessed when these were taken. You may know better.', where: 'These don’t say where they were taken.', skipped: 'The ones you skipped, in case something comes back to you.' };
   const skipped = (p, k) => !!E.skips[`${k}:${p.id}`];
   const waiting = (k) => (p) => !p.hidden && (k === 'skipped' ? KINDS.some((x) => skipped(p, x) && NEEDS[x](p)) : NEEDS[k](p) && !skipped(p, k));
   const PAGE = 60;
@@ -408,8 +410,9 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     media(id, 't').then((u) => { if (ids[at] === id && !img.src) img.src = u; });
     media(id, 'd').then((u) => { if (ids[at] === id) img.src = u; });
     if (ids[at + 1]) media(ids[at + 1], 'd');
-    form(p, opt.asking ? [...[opt.kind, ...KINDS].filter((k, i, a) => a.indexOf(k) === i && NEEDS[k]?.(p)).map((k) => ASKS[k]), 'story'] : ALL);
+    form(p, opt.asking ? [...[opt.kind, ...KINDS].filter((k, i, a) => a.indexOf(k) === i && NEEDS[k]?.(p)).map((k) => ASKS[k]).filter((f, i, a) => a.indexOf(f) === i), 'story'] : ALL);
     $('.fix-form').scrollTop = 0;
+    if (opt.asking && opt.kind === 'faces') setPointing(true); // straight to tapping faces
   }
 
   const ALL = ['people', 'when', 'place', 'event', 'caption', 'story', 'note', 'keep'];
