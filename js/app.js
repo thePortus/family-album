@@ -1,12 +1,13 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=26674fe998';
-import { createShow } from './show.js?v=26674fe998';
-import { createHelp, drawSpots } from './help.js?v=26674fe998';
-import { createTree } from './tree.js?v=26674fe998';
-import { createPlayer, prime } from './player.js?v=26674fe998';
-import { createIntro } from './intro.js?v=26674fe998';
-import { createFaces } from './faces.js?v=26674fe998';
+import * as C from './crypto.js?v=d12d234700';
+import { createShow } from './show.js?v=d12d234700';
+import { createHelp, drawSpots } from './help.js?v=d12d234700';
+import { createTree } from './tree.js?v=d12d234700';
+import { createPlayer, prime } from './player.js?v=d12d234700';
+import { createIntro } from './intro.js?v=d12d234700';
+import { createFaces } from './faces.js?v=d12d234700';
+import { createSearch } from './search.js?v=d12d234700';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -131,6 +132,8 @@ async function start(data) {
   S.faces = createFaces({ D, media, esc, shown, pics: () => D.photos.filter((p) => !p.hidden && !p.record),
     view: (id, n) => { if (!openPhoto(id)) { setFilter(personFilter(n)); openPhoto(id); } } });
   S.tree = createTree({ D, help: S.help, media, esc, fileUrl, photosOf: (n) => D.photos.filter((p) => !p.hidden && (p.people || []).includes(n)), showPerson: (n) => setFilter(personFilter(n)), openSheet, closeSheet });
+  S.search = createSearch({ D, esc, media, shown, occasions: OCC, decadeOf, faces: S.faces, info: () => S.help.kin.people,
+    toPerson: (n) => setFilter(personFilter(n)), toTree: (n) => S.tree.open(n), toResults: (t) => setFilter(S.search.filter(t)), toPhoto: openPhoto });
   $('#loading').hidden = true;
   $('#app').hidden = false;
   document.title = D.site.title;
@@ -146,6 +149,8 @@ async function start(data) {
   $('#btn-intro').hidden = !D.site.intro?.length;
   $('#btn-intro').onclick = () => S.intro.open();
   $('#btn-play').onclick = () => playAlbum();
+  $('#btn-search').onclick = () => S.search.open();
+  $('#tb-search').onclick = () => S.search.open(S.filter?.search || '');
   $('#btn-people').onclick = peopleSheet;
   $('#btn-tree').onclick = () => S.tree.open();
   $('#btn-occ').onclick = occasionSheet;
@@ -179,6 +184,9 @@ async function start(data) {
   if (h.startsWith('photo=') && openPhoto(h.slice(6))) return;
   if (h.startsWith('person=')) setFilter(personFilter(h.slice(7)));
   if (h.startsWith('together=')) { const [a, b] = h.slice(9).split('|'); if (a && b) setFilter(togetherFilter(a, b)); }
+  if (h.startsWith('search=') && h.length > 7) setFilter(S.search.filter(h.slice(7)));
+  // a link to someone or to a search lands on the pictures (browsers drop the smooth scroll while a page is still loading)
+  if (S.filter) (document.fonts?.ready || Promise.resolve()).then(() => setTimeout(() => { if (S.filter && scrollY < 10) window.scrollTo({ top: $('#top-anchor').offsetTop, behavior: 'instant' }); }, 100));
   const seen = `memories:welcomed:${meta.kdf?.salt || 'plain'}`, intro = `memories:intro:${meta.kdf?.salt || 'plain'}`;
   const note = () => { if (D.site.welcome?.length && !localStorage.getItem(seen)) { welcome(); localStorage.setItem(seen, '1'); } };
   // the first time on a device: the opening message, then the note about looking after the album
@@ -232,7 +240,7 @@ function render() {
   S.list = dec.flatMap((d) => d.groups.flatMap((g) => g.photos));
   const idx = new Map(S.list.map((p, i) => [p.id, i]));
   $('#decades').innerHTML = dec.map((d) => `<button data-d="${d.decade}">${d.decade == null ? 'Undated' : d.decade === 'records' ? 'Our ancestors' : `${d.decade}s`}</button>`).join('');
-  $('#album').innerHTML = personMore() + dec.map((d) => `
+  $('#album').innerHTML = (S.filter?.note ? `<p class="found-note">${S.filter.note}</p>` : '') + personMore() + dec.map((d) => `
     <section class="decade era-${d.decade === 'records' ? 'old' : era(d.decade)}" id="d-${d.decade}">
       <div class="d-head"><h2>${d.decade == null ? 'Sometime' : d.decade === 'records' ? 'Our ancestors' : `The ${d.decade}s`}</h2>
         <p>${tally(d.groups.flatMap((g) => g.photos))}</p></div>
@@ -317,7 +325,7 @@ function highlights() {
 const restAddress = () => history.replaceState(null, '', S.filter?.hash ? `#${S.filter.hash}` : location.pathname);
 function setFilter(f, top = false) {
   S.filter = f;
-  if (f?.person || f?.pair) S.family = null; // someone's whole life, whichever family is showing
+  if (f?.person || f?.pair || f?.search) S.family = null; // someone's whole life, whichever family is showing; a search looks everywhere
   render();
   restAddress();
   window.scrollTo({ top: top ? 0 : $('#top-anchor').offsetTop, behavior: 'smooth' });

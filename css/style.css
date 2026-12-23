@@ -477,3 +477,45 @@ body.desking { overflow: hidden; }
   .fx.two figcaption { min-height: 0; display: flex; gap: 8px; align-items: baseline; }
   .fx.two figcaption b { display: inline; font-size: 18px; }
 }
+
+/* one box to find anything */
+.hero-search { display: flex; align-items: center; gap: 12px; width: min(560px, 100%); margin: 0 auto 18px; padding: 14px 20px; border: 1px solid #cdb99f; border-radius: 999px; background: #fff; color: var(--muted); font-size: 19px; text-align: left; }
+.hero-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-search:hover { border-color: var(--rose); }
+.hero-search svg, .tb-search svg, .sr-top svg { flex: none; width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tb-search { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--ink); }
+.tb-search:hover { background: var(--card); }
+.found-note { margin: 24px 0 0; color: var(--muted); font-size: 18px; }
+.found-note b { font: 600 24px var(--serif); color: var(--ink); margin-right: 8px; }
+.finder { position: fixed; inset: 0; z-index: 16; background: #2a1d1466; padding: max(5vh, 14px) 14px 14px; display: grid; justify-items: center; align-items: start; }
+.sr-card { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--paper); border-radius: 18px; box-shadow: 0 20px 60px #2a1d1455; overflow: hidden; }
+.sr-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--line); margin: 0; }
+.sr-top label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding-left: 6px; color: var(--muted); }
+.sr-top input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 22px var(--sans); color: var(--ink); padding: 8px 0; }
+.sr-top button { flex: none; min-height: 44px; min-width: 44px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 17px; }
+.sr-top button:hover { background: var(--paper); color: var(--ink); }
+.sr-out { overflow-y: auto; padding: 16px 20px 22px; -webkit-overflow-scrolling: touch; }
+.sr-hint, .sr-note { margin: 2px 0 12px; font-size: 18px; color: var(--muted); }
+.sr-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.sr-ideas button { min-height: 46px; padding: 6px 18px; border: 1px solid #cdb99f; border-radius: 999px; background: #fff; font-size: 18px; }
+.sr-ideas small { color: var(--muted); }
+.sr-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px; margin: 0 -8px 14px; }
+.sr-who button { display: flex; align-items: center; gap: 12px; border: 0; border-radius: 12px; background: none; padding: 6px 8px; text-align: left; min-width: 0; }
+.sr-who button:hover { background: var(--card); }
+.sr-who .fc.chip { flex: none; width: 56px; margin: 0; }
+.sr-who .fc.letter { height: 56px; display: grid; place-items: center; font: 600 22px var(--serif); color: var(--muted); }
+.sr-who b { display: block; font: 600 18px/1.2 var(--serif); } .sr-who small { font-size: 15px; color: var(--muted); }
+.sr-all { display: block; width: 100%; min-height: 54px; margin: 0 0 14px; border: 0; border-radius: 14px; background: var(--rose); color: #fff; font: 600 20px var(--sans); }
+.sr-pics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.sr-pics button { border: 0; padding: 0; background: var(--line); border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
+.sr-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sr-pics img:not([src]) { visibility: hidden; }
+@media (max-width: 600px) {
+  .finder { padding: 0; }
+  .sr-card { height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top); }
+  .sr-top { padding: 8px 6px 8px 12px; } .sr-top input { font-size: 19px; }
+  .sr-out { padding: 14px 16px 30px; flex: 1; }
+  .sr-who { grid-template-columns: 1fr 1fr; } .sr-who .fc.chip { width: 46px; } .sr-who .fc.letter { height: 46px; } .sr-who button { gap: 9px; padding: 6px; } .sr-who b { font-size: 16px; }
+  .sr-pics { grid-template-columns: repeat(4, 1fr); }
+  .hero-search { font-size: 17px; padding: 13px 18px; }
+}
