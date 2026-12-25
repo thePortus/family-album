@@ -486,6 +486,7 @@ body.desking { overflow: hidden; }
 .tb-search { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--ink); }
 .tb-search:hover { background: var(--card); }
 .found-note { margin: 24px 0 0; color: var(--muted); font-size: 18px; }
+.found-more { min-height: 44px; border: 0; padding: 0 4px; background: none; color: var(--rose); font: inherit; text-decoration: underline; cursor: pointer; }
 .found-note b { font: 600 24px var(--serif); color: var(--ink); margin-right: 8px; }
 .finder { position: fixed; inset: 0; z-index: 16; background: #2a1d1466; padding: max(5vh, 14px) 14px 14px; display: grid; justify-items: center; align-items: start; }
 .sr-card { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--paper); border-radius: 18px; box-shadow: 0 20px 60px #2a1d1455; overflow: hidden; }
@@ -498,6 +499,7 @@ body.desking { overflow: hidden; }
 .sr-hint, .sr-note { margin: 2px 0 12px; font-size: 18px; color: var(--muted); }
 .sr-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
 .sr-ideas button { min-height: 46px; padding: 6px 18px; border: 1px solid #cdb99f; border-radius: 999px; background: #fff; font-size: 18px; }
+.sr-pics + .sr-ideas { margin-top: 12px; }
 .sr-ideas small { color: var(--muted); }
 .sr-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px; margin: 0 -8px 14px; }
 .sr-who button { display: flex; align-items: center; gap: 12px; border: 0; border-radius: 12px; background: none; padding: 6px 8px; text-align: left; min-width: 0; }

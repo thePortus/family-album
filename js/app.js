@@ -1,13 +1,13 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=d12d234700';
-import { createShow } from './show.js?v=d12d234700';
-import { createHelp, drawSpots } from './help.js?v=d12d234700';
-import { createTree } from './tree.js?v=d12d234700';
-import { createPlayer, prime } from './player.js?v=d12d234700';
-import { createIntro } from './intro.js?v=d12d234700';
-import { createFaces } from './faces.js?v=d12d234700';
-import { createSearch } from './search.js?v=d12d234700';
+import * as C from './crypto.js?v=0164392864';
+import { createShow } from './show.js?v=0164392864';
+import { createHelp, drawSpots } from './help.js?v=0164392864';
+import { createTree } from './tree.js?v=0164392864';
+import { createPlayer, prime } from './player.js?v=0164392864';
+import { createIntro } from './intro.js?v=0164392864';
+import { createFaces } from './faces.js?v=0164392864';
+import { createSearch } from './search.js?v=0164392864';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -254,6 +254,8 @@ function render() {
         </div>`; }).join('')}
     </section>`).join('');
   $$('#album .grid:not(.clip) img, #album .grid.clip .tile:not(.extra) img').forEach((im) => io.observe(im));
+  const other = $('#album .found-more');
+  if (other) other.onclick = () => setFilter(S.search.filter(other.dataset.q));
   $$('#album .more').forEach((b) => (b.onclick = () => {
     const g = b.previousElementSibling;
     S.opened.add(b.dataset.g);
