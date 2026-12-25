@@ -3,7 +3,8 @@
 //
 // A bundle always holds every change this device still has, so a lost message costs nothing. Once a
 // published album includes them (site.merged[device] >= the change's time) the local copy is dropped.
-import * as C from './crypto.js?v=0164392864';
+import * as C from './crypto.js?v=04f1e3e965';
+import * as I from './install.js?v=04f1e3e965';
 
 const TEXT = ['place', 'event', 'occasion', 'caption', 'story'];
 const FIELDS = ['when', 'people', 'spots', 'pin', ...TEXT, 'note', 'favorite', 'hide'];
@@ -134,7 +135,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   const where = (p) => (p.lat != null ? [p.lat, p.lon] : (p.place && places.get(p.place)) || null);
   let mapper = null;
   async function openMap(o) {
-    try { (await (mapper ||= import('./map.js?v=0164392864').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
+    try { (await (mapper ||= import('./map.js?v=04f1e3e965').then((m) => m.createMap({ esc })))).open(o); } catch (e) { mapper = null; console.warn(e); return false; }
     return true;
   }
   const seeMap = (p) => openMap({ view: true, at: where(p), title: p.place || p.event || 'Where it was' });
@@ -215,6 +216,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
       <h2>Review the pictures</h2>
       <p>This album is yours to look after. These are the pictures still missing something. Tap one to add what you know.</p>
       ${n ? `<div class="to-send"><p>${n} change${n > 1 ? 's' : ''} to send to ${esc(sendTo)}.</p><button class="send">Send to ${esc(sendTo)}</button><p class="send-msg" role="status"></p></div>` : ''}
+      ${I.installed() ? '' : `<div class="install"><p><b>${I.label}</b><br>${I.why}</p><button class="put">Add it</button></div>`}
       <div class="tabs">${Object.entries(TABS).filter(([k]) => k !== 'skipped' || view.tab === k || count(k)).map(([k, l]) => chip(view.tab === k, `data-tab="${k}"`, `${l}${count(k) ? ` <i>${count(k).toLocaleString()}</i>` : ''}`)).join('')}</div>
       ${isPeople ? `<p class="hint">Everyone in the album and the family tree. Tap someone to say who they are, when they were born and died, and to write their story.</p>
       <input class="who-find" type="search" placeholder="Find someone" aria-label="Find someone" autocomplete="off">
@@ -238,6 +240,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
     const go = (change) => { Object.assign(view, { shown: PAGE }, change); review(); };
     const begin = (start) => open(list.map((p) => p.id), { asking: true, kind: view.tab, start, done: review });
     q('.back').onclick = leave;
+    if (q('.put')) q('.put').onclick = install;
     each('.tabs button', (c) => (c.onclick = () => { desk.scrollTop = 0; go({ tab: c.dataset.tab, decade: null }); }));
     each('.fam-chips button', (c) => (c.onclick = () => go({ family: c.dataset.f || null })));
     each('.dec-chips button', (c) => (c.onclick = () => go({ decade: c.dataset.d ? +c.dataset.d : null })));
@@ -266,6 +269,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
       else { pic({ id }); c.onclick = () => open([id], { done: review }); }
     });
   }
+  const install = () => I.install({ unsent: unsent(), sendTo, esc, openSheet, closeSheet });
   // everyone with a name: in a picture or only in the tree, A to Z
   const everyone = () => [...peopleInfo.keys()].filter((n) => !/^\?|^Unknown/i.test(n)).sort((x, y) => x.localeCompare(y));
   const life = (x) => (x.born && x.died ? `${x.born}–${x.died}` : x.born ? `born ${x.born}` : x.died ? `died ${x.died}` : '');
@@ -643,7 +647,7 @@ export function createHelp({ D, meta, key, media, esc, whenLong, decadeOf, inFam
   document.addEventListener('visibilitychange', () => { if (document.hidden && !el.hidden) flush(); });
 
   return {
-    load, review, person, unsent, where, seeMap,
+    load, review, install, person, unsent, where, seeMap,
     // for the family tree
     kin: { people: peopleInfo, get: (n, f) => peopleInfo.get(n)?.[f] || baseValue(`@${n}`, f), put: (n, f, v) => put(`@${n}`, f, v), done: () => { settle(); onChange(true); } },
     mine: () => { view.tab = 'mine'; review(); },

@@ -1,13 +1,14 @@
 // Our Family Album: a river of decades, the people in it, and a slideshow. Everything but the lock
 // screen is encrypted; photos decrypt on demand as they scroll into view.
-import * as C from './crypto.js?v=0164392864';
-import { createShow } from './show.js?v=0164392864';
-import { createHelp, drawSpots } from './help.js?v=0164392864';
-import { createTree } from './tree.js?v=0164392864';
-import { createPlayer, prime } from './player.js?v=0164392864';
-import { createIntro } from './intro.js?v=0164392864';
-import { createFaces } from './faces.js?v=0164392864';
-import { createSearch } from './search.js?v=0164392864';
+import * as C from './crypto.js?v=04f1e3e965';
+import { createShow } from './show.js?v=04f1e3e965';
+import { createHelp, drawSpots } from './help.js?v=04f1e3e965';
+import { createTree } from './tree.js?v=04f1e3e965';
+import { createPlayer, prime } from './player.js?v=04f1e3e965';
+import { createIntro } from './intro.js?v=04f1e3e965';
+import { createFaces } from './faces.js?v=04f1e3e965';
+import { createSearch } from './search.js?v=04f1e3e965';
+import { installed, label as installLabel } from './install.js?v=04f1e3e965';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -175,6 +176,9 @@ async function start(data) {
   $$('#families button').forEach((b) => (b.onclick = () => { S.family = b.dataset.k || null; render(); }));
   $('#about').hidden = !D.site.welcome?.length;
   $('#about').onclick = welcome;
+  $('#install').hidden = installed();
+  $('#install').textContent = installLabel;
+  $('#install').onclick = () => S.help.install();
   setupViewer();
   render();
   window.addEventListener('hashchange', () => location.reload()); // a link pasted into an album that's already open
